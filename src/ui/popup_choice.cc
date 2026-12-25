@@ -67,6 +67,9 @@ void PopupChoice::show(const Rectangle &anchor, bool submenu) {
     const auto below{toDim(content.y2() - anchor.y2())}; // rows available below the anchor
     const auto above{toDim(anchor.y1() - content.y1())}; // rows available above the anchor
     const auto popupRows{std::min(rows, std::max(below, above))};
+    if (count > static_cast<ListIndex>(popupRows)) {
+      width = toDim(width + 1); // the vertical scrollbar of a clipped popup
+    }
     const auto flip{not submenu and below < popupRows and above > below};
     const auto py{flip? toDim(anchor.y1() - popupRows): anchor.y2()};
     const auto px{
@@ -85,6 +88,9 @@ void PopupChoice::show(const Rectangle &anchor, bool submenu) {
     );
   } else {
     // The popup opens in a transient window of its own, above the owner window
+    if (count > static_cast<ListIndex>(rows)) {
+      width = toDim(width + 1); // the vertical scrollbar of an overflowing popup
+    }
     auto &terminal{*root->host().terminal()};
     const auto ownerDisplay{root->displayOrigin()};
     const auto x{toDim(ownerDisplay.x() + anchor.x1())};
@@ -290,6 +296,9 @@ auto PopupChoice::handleMouseButton(const Event &event) -> bool {
     }
     return false;
   }
+  if (popup_ and popup_->scrollBarMouseButton(event, popupPosition(position))) {
+    return true;
+  }
   if (mouse.button() != MouseButton::Button1) {
     return false;
   }
@@ -338,7 +347,11 @@ auto PopupChoice::handleMouseMove(const Event &event) -> bool {
   if (not popup_) {
     return false;
   }
-  const auto item{popup_->itemAt(popupPosition(event.as<MouseMoveEvent>().position()))};
+  const auto position{popupPosition(event.as<MouseMoveEvent>().position())};
+  if (popup_->scrollBarMouseMove(event, position)) {
+    return true;
+  }
+  const auto item{popup_->itemAt(position)};
   if (item < 0 or item == popup_->highlighted() or not popupItemEnabled(item)) {
     return false;
   }

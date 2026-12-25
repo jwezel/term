@@ -536,6 +536,9 @@ struct ListBox: ListView<Index> {
       }
       return false;
     }
+    if (this->scrollBarMouseButton(event, mouse.position())) {
+      return true;
+    }
     if (mouse.button() != MouseButton::Button1) {
       return false;
     }
@@ -591,6 +594,9 @@ struct ListBox: ListView<Index> {
   }
 
   auto handleMouseMove(const Event &event) -> bool {
+    if (this->scrollBarMouseMove(event, event.as<MouseMoveEvent>().position())) {
+      return true;
+    }
     if (not dragging_ and not pendingControlClick_) {
       return false;
     }

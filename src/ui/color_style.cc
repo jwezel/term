@@ -16,7 +16,7 @@ constexpr CharAttributes NoAttributes{};
 // drop down are the focused widget, so they have it as well.
 constexpr CharAttributes focusTint{RgbNone, RgbGray5, {}, AttributeMode::mix};
 
-constexpr ColorRoles<24> defaultRoles{
+constexpr ColorRoles<27> defaultRoles{
   {"frame", CharAttributes{}},
   {"frame.active", CharAttributes{}},
   {"frame.inactive", CharAttributes{}},
@@ -41,6 +41,9 @@ constexpr ColorRoles<24> defaultRoles{
   {"list.current", CharAttributes{RgbNone, RgbNone, reverse}},
   {"list.current.selected", CharAttributes{RgbNone, RgbNone, static_cast<Attributes>(bold | reverse)}},
   {"list.disabled", CharAttributes{RgbGray5}},
+  {"scrollbar", CharAttributes{RgbGray5}},
+  {"scrollbar.thumb", CharAttributes{}},
+  {"scrollbar.thumb.active", CharAttributes{RgbNone, RgbNone, reverse}},
 };
 
 constexpr ColorStyle defaultStyle{defaultRoles};

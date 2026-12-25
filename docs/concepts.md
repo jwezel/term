@@ -138,6 +138,24 @@ the full selection. Programmatic calls such as `select()`, `toggle()`, `clearSel
 they do not synthesize user-input events. See [`ListBox`](\ref jwezel::ui::ListBox), [`SelectEvent`](\ref
 jwezel::ui::SelectEvent), and [`SelectionEvent`](\ref jwezel::ui::SelectionEvent) in the API reference.
 
+## Scrollbars
+
+A `jwezel::ui::ScrollBar` widget shows a track and a thumb for content that is larger than the viewport. The
+application keeps the content, updates the bar with `set(content, viewport, offset)`, and applies the offset of a
+`ScrollEvent` when the user drags the thumb, clicks the track, or turns the wheel. The bar is mouse-driven and never
+becomes a Tab stop.
+
+List boxes, drop-down and menu popups, and text areas show bars when their content overflows, using the same geometry,
+hit-testing, and painting helpers the widget uses (`scrollBarGeometry`, `scrollBarHit`, `scrollBarDragOffset`,
+`scrollBarPageOffset`, and `paintScrollBar`). A list view shows a vertical bar in its last column; a text area shows a
+vertical bar for extra lines and a horizontal bar for wide lines. `LineEdit` is one row high and keeps its
+cursor-follow scrolling without a bar. Bar glyphs are part of `UiStyle`, and their colors use the roles `scrollbar`,
+`scrollbar.thumb`, and `scrollbar.thumb.active`.
+
+Scrolling a text area with the wheel or a bar moves the viewport without moving the cursor, and the hardware caret is
+hidden while it is out of view; the next key press brings it back. The standalone bar emits `ScrollEvent` when the user
+moves it; programmatic `set()` calls are silent, like other programmatic changes.
+
 ## Terminal I/O boundary
 
 `jwezel::Display` owns terminal output, cursor control, screen selection, and display updates. Widgets never touch the

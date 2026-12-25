@@ -1,6 +1,7 @@
 #pragma once
 
 #include "list_source.hh"
+#include "scroll_bar.hh"
 #include "selection.hh"
 #include "widget.hh"
 
@@ -127,7 +128,10 @@ struct ListView: Widget {
     if (not (bounds & point)) {
       return static_cast<Index>(-1);
     }
-    const auto origin{contentPosition(Vector{bounds.width(), visibleRows()})};
+    if (hasScrollBar() and position.x() == static_cast<Dim>(bounds.x2() - 1)) {
+      return static_cast<Index>(-1);
+    }
+    const auto origin{contentPosition(Vector{contentWidth(), visibleRows()})};
     const auto row{position.y() - bounds.y1() - origin.y()};
     if (row < 0 or row >= visibleRows()) {
       return static_cast<Index>(-1);
@@ -254,6 +258,90 @@ struct ListView: Widget {
   [[nodiscard]] auto anchor() const -> Index {return anchor_;}
 
   ///
+  /// Whether the view shows a vertical scrollbar
+  ///
+  /// The bar appears in the last column when there are more items than the area has rows.
+  [[nodiscard]] auto hasScrollBar() const -> bool {
+    const auto size{const_cast<ListView *>(this)->area().size()};
+    return count_ > rows() and size.x() > 1 and size.y() > 0;
+  }
+
+  ///
+  /// Handle a mouse button event on the scrollbar
+  ///
+  /// @param[in]  event     The mouse event
+  /// @param[in]  position  The position, in content coordinates of the view's root
+  ///
+  /// @return     Whether the scrollbar consumed the event
+  auto scrollBarMouseButton(const Event &event, const Vector &position) -> bool {
+    const auto &mouse{event.as<MouseButtonEvent>()};
+    if (mouse.modifiers().mod5 or mouse.button() != MouseButton::Button1) {
+      return false;
+    }
+    if (mouse.action() == MouseAction::Up and scrollBarDragging_) {
+      scrollBarDragging_ = false;
+      render();
+      return true;
+    }
+    if (not hasScrollBar()) {
+      return false;
+    }
+    const auto bounds{this->bounds()};
+    const auto track{rows()};
+    const auto onBar{position.x() == static_cast<Dim>(bounds.x2() - 1) and
+      position.y() >= bounds.y1() and position.y() < bounds.y2()};
+    const auto local{position.y() - bounds.y1()};
+    const auto content{scrollBarContent()};
+    const auto offset{scrollBarOffset()};
+    if (mouse.action() == MouseAction::Down) {
+      if (not onBar) {
+        return false;
+      }
+      const auto hit{scrollBarHit(track, content, track, offset, local)};
+      if (hit == ScrollBarHit::thumb) {
+        scrollBarDragging_ = true;
+        scrollBarDragStartOffset_ = offset;
+        scrollBarDragStartPosition_ = local;
+        render();
+        return true;
+      }
+      if (hit == ScrollBarHit::trackBefore or hit == ScrollBarHit::trackAfter) {
+        setScrollBarOffset(scrollBarPageOffset(track, content, track, offset, local));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  ///
+  /// Handle a mouse move event while dragging the scrollbar
+  ///
+  /// @param[in]  position  The position, in content coordinates of the view's root
+  ///
+  /// @return     Whether the scrollbar consumed the event
+  auto scrollBarMouseMove(const Event &, const Vector &position) -> bool {
+    if (not scrollBarDragging_) {
+      return false;
+    }
+    if (not hasScrollBar()) {
+      scrollBarDragging_ = false;
+      return false;
+    }
+    const auto track{rows()};
+    const auto local{position.y() - this->bounds().y1()};
+    const auto target{scrollBarDragOffset(
+      track,
+      scrollBarContent(),
+      track,
+      scrollBarDragStartOffset_,
+      scrollBarDragStartPosition_,
+      local
+    )};
+    setScrollBarOffset(target);
+    return true;
+  }
+
+  ///
   /// Set the anchor of a range selection
   void anchor(Index index) {anchor_ = index;}
 
@@ -323,7 +411,8 @@ struct ListView: Widget {
     if (count_ > 0) {
       height = count_ > maxRows_? maxRows_: static_cast<Dim>(count_);
     }
-    return Vector{toDim(width + padding + extra), height};
+    const auto bar{count_ > maxRows_? Dim{1}: Dim{0}};
+    return Vector{toDim(width + padding + extra + bar), height};
   }
 
   protected:
@@ -332,13 +421,17 @@ struct ListView: Widget {
     if (size.x() <= 0 or size.y() <= 0) {
       return;
     }
+    if (scrollBarDragging_ and not hasScrollBar()) {
+      scrollBarDragging_ = false; // the bar went away, so there is nothing left to drag
+    }
     const auto &glyphs{itemGlyphs()};
     const Text left{glyphs.left}, right{glyphs.right};
     const Text mark{marker()};
     const auto contentStart{std::max(left.width(), mark.width())};
-    const auto origin{contentPosition(Vector{size.x(), visibleRows()})};
+    const auto textWidth{contentWidth()};
+    const auto origin{contentPosition(Vector{textWidth, visibleRows()})};
     const auto padding{toDim(contentStart + right.width())};
-    const auto textRoom{std::max(Dim{0}, toDim(size.x() - padding))};
+    const auto textRoom{std::max(Dim{0}, toDim(textWidth - padding))};
     auto visible{canvas(backgroundRole())};
     for (Dim row = 0; row < visibleRows(); ++row) {
       const auto screenRow{toDim(origin.y() + row)};
@@ -361,7 +454,7 @@ struct ListView: Widget {
       const auto clippedStart{std::max(Dim{0}, toDim(-std::min(0, static_cast<int>(textOffset))))};
       const auto shownWidth{std::max(Dim{0}, std::min(toDim(text.width() - clippedStart), textRoom))};
       overlay(visible, left, Vector{origin.x(), screenRow});
-      overlay(visible, right, Vector{toDim(size.x() - right.width()), screenRow});
+      overlay(visible, right, Vector{toDim(textWidth - right.width()), screenRow});
       if (text.height() > 0 and shownWidth > 0) {
         overlay(
           visible,
@@ -369,7 +462,7 @@ struct ListView: Widget {
           Vector{toDim(origin.x() + contentStart + std::max(Dim{0}, textOffset)), screenRow}
         );
       }
-      const Rectangle rowArea{0, screenRow, size.x(), toDim(screenRow + 1)};
+      const Rectangle rowArea{0, screenRow, textWidth, toDim(screenRow + 1)};
       if (not itemEnabled(index)) {
         visible.setAttr(colors()[disabledRole()], rowArea, AttributeMode::replace);
       }
@@ -386,6 +479,19 @@ struct ListView: Widget {
       if (index == current_ and markerVisible() and mark.width() > 0) {
         overlay(visible, mark, Vector{origin.x(), screenRow});
       }
+    }
+    if (hasScrollBar()) {
+      paintScrollBar(
+        visible,
+        Rectangle{toDim(size.x() - 1), 0, size.x(), size.y()},
+        ScrollOrientation::vertical,
+        scrollBarContent(),
+        rows(),
+        scrollBarOffset(),
+        scrollBarDragging_,
+        uiStyle(),
+        colors()
+      );
     }
     write(Vector{0, 0}, visible);
   }
@@ -425,6 +531,38 @@ struct ListView: Widget {
   [[nodiscard]] virtual auto markerVisible() -> bool {return not marker().empty();}
 
   private:
+  [[nodiscard]] auto contentWidth() const -> Dim {
+    const auto size{const_cast<ListView *>(this)->area().size()};
+    return toDim(size.x() - (hasScrollBar()? 1: 0));
+  }
+
+  [[nodiscard]] auto scrollBarContent() const -> Dim {
+    return static_cast<Dim>(std::clamp<std::int64_t>(
+      static_cast<std::int64_t>(count_),
+      0,
+      static_cast<std::int64_t>(DimHigh)
+    ));
+  }
+
+  [[nodiscard]] auto scrollBarOffset() const -> Dim {
+    return static_cast<Dim>(std::clamp<std::int64_t>(
+      static_cast<std::int64_t>(first_),
+      0,
+      static_cast<std::int64_t>(DimHigh)
+    ));
+  }
+
+  void setScrollBarOffset(Dim offset) {
+    const auto visible{static_cast<i8>(std::max(Dim{1}, rows()))};
+    const auto maximum{std::max<i8>(0, static_cast<i8>(count_) - visible)};
+    const auto target{std::clamp<i8>(offset, i8{0}, maximum)};
+    if (static_cast<i8>(first_) == target) {
+      return;
+    }
+    first_ = static_cast<Index>(target);
+    render();
+  }
+
   [[nodiscard]] auto visibleRows() const -> Dim {
     const auto size{area().size()};
     const auto remaining{
@@ -479,6 +617,9 @@ struct ListView: Widget {
   Dim maxRows_{8};
   std::size_t preferredScanLimit_{256};
   std::function<bool(Index)> itemEnabled_;
+  bool scrollBarDragging_{false};
+  Dim scrollBarDragStartOffset_{0};
+  Dim scrollBarDragStartPosition_{0};
 };
 
 } // namespace jwezel::ui

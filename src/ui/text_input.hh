@@ -31,6 +31,14 @@ struct AcceptEvent: UiEvent {
   CLASS_ID(AcceptEvent);
 };
 
+/// The viewport of a text input after the space for its scrollbars is reserved
+struct InputScrollBars {
+  bool vertical{false};   ///< Whether a vertical scrollbar is shown
+  bool horizontal{false}; ///< Whether a horizontal scrollbar is shown
+  Dim width{0};           ///< Width of the content viewport
+  Dim height{0};          ///< Height of the content viewport
+};
+
 /// Base editing engine for single-line and multi-line text widgets.
 ///
 /// The editable document lives in `TextBuffer`, independently of rendered cells. `LineEdit` accepts on Enter and
@@ -117,10 +125,26 @@ struct TextInput: Widget {
   /// Whether Enter inserts a newline (TextArea) or accepts (LineEdit)
   [[nodiscard]] virtual auto acceptsEnter() const -> bool {return false;}
 
+  ///
+  /// Whether the widget shows scrollbars when its content overflows
+  [[nodiscard]] virtual auto scrollBars() const -> bool {return false;}
+
   private:
   void start();
 
   void registerHandlers();
+
+  [[nodiscard]] auto maxLineWidth() const -> Dim;
+
+  [[nodiscard]] auto maxLineLength() const -> Dim;
+
+  [[nodiscard]] auto scrollBarLayout() const -> InputScrollBars;
+
+  void scrollView(Dim columns, Dim lines);
+
+  auto handleMouseButton(const Event &event) -> bool;
+
+  auto handleMouseMove(const Event &event) -> bool;
 
   auto handleKey(const Event &event) -> bool;
 
@@ -154,6 +178,11 @@ struct TextInput: Widget {
   Vector cursor_; // {column, line}
   Dim scrollX_ = 0;
   Dim scrollY_ = 0;
+  bool viewportPinned_ = false;
+  bool scrollBarDragging_ = false;
+  bool scrollBarDragHorizontal_ = false;
+  Dim scrollBarDragStartOffset_ = 0;
+  Dim scrollBarDragStartPosition_ = 0;
 };
 
 } // namespace jwezel::ui

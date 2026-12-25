@@ -13,12 +13,14 @@ struct TextArea: TextInput {
   TextInput{parent, area, text, background}
   {
     layoutChanged(); // a text area prefers as many rows as it has lines, which Enter makes different
+    render(); // with the scrollbars the text area now shows
   }
 
   explicit TextArea(Container &parent, std::string_view text = {}, const Char &background = InheritBackground):
   TextInput{parent, text, background}
   {
     layoutChanged();
+    render();
   }
 
   TextArea(const TextArea &) = delete;
@@ -33,6 +35,8 @@ struct TextArea: TextInput {
 
   protected:
   [[nodiscard]] auto acceptsEnter() const -> bool override {return true;}
+
+  [[nodiscard]] auto scrollBars() const -> bool override {return true;}
 };
 
 } // namespace jwezel::ui

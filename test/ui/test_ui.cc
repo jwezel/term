@@ -12,6 +12,7 @@
 #include "ui/menu.hh"
 #include "ui/menu_bar.hh"
 #include "ui/text_area.hh"
+#include "ui/scroll_bar.hh"
 #include "ui/vertical_box.hh"
 #include "ui/widget.hh"
 #include <ui/ui.hh>
@@ -2988,7 +2989,7 @@ TEST_CASE("UI Window") {
       area.contents("one\ntwo\nthree\nfour"); // more lines than there are rows
       CHECK_EQ(area.cursor(), Vector{4, 3});
       CHECK_EQ(area.scroll(), Vector{0, 2});
-      CHECK_EQ(shown(Rectangle{2, 4, 20, 6}), "three             \nfour              \n");
+      CHECK_EQ(shown(Rectangle{2, 4, 20, 6}), "three            │\nfour             █\n");
     }
     SUBCASE("A zero-width layout area does not scroll text off the left edge") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{1, 1, 1, 4})};
@@ -3006,9 +3007,9 @@ TEST_CASE("UI Window") {
       }
       auto area{jwezel::ui::TextArea(w1, Rectangle{1, 1, 19, 5}, document)}; // 4 rows, 20 lines
       auto rows{
-        [&] { // the lines that are shown, the first ones of them
+        [&] { // the content lines that are shown; the last row is the horizontal scrollbar
           std::vector<std::string> result;
-          for (jwezel::Dim row = 2; row < 6; ++row) {
+          for (jwezel::Dim row = 2; row < 5; ++row) {
             result.push_back(shown(Rectangle{2, row, 9, jwezel::toDim(row + 1)}));
           }
           return result;
@@ -3016,38 +3017,47 @@ TEST_CASE("UI Window") {
       };
       using Rows = std::vector<std::string>;
       const std::string pageUp{"\x1b[5~"}, pageDown{"\x1b[6~"};
+      // The long line needs a horizontal bar, so the viewport is 17 columns and 3 rows; a page is 3 lines
       CHECK_EQ(area.cursor(), Vector{7, 19}); // at the end of the text
-      CHECK_EQ(area.scroll(), Vector{0, 16});
-      CHECK_EQ(rows(), Rows{"line 16\n", "line 17\n", "line 18\n", "line 19\n"});
+      CHECK_EQ(area.scroll().x(), 0);
+      CHECK_EQ(area.scroll().y(), 17);
+      CHECK_EQ(rows(), Rows{"line 17\n", "line 18\n", "line 19\n"});
       send(pageUp.c_str());
-      CHECK_EQ(area.cursor(), Vector{7, 15}); // a page up: it is in the same row of the area
-      CHECK_EQ(area.scroll(), Vector{0, 12});
-      CHECK_EQ(rows(), Rows{"line 12\n", "line 13\n", "line 14\n", "line 15\n"});
-      CHECK_EQ(term.display().caret(), Vector{9, 5});
+      CHECK_EQ(area.cursor(), Vector{7, 16}); // a page up: it stays in the bottom row of the area
+      CHECK_EQ(area.scroll(), Vector{0, 14});
+      CHECK_EQ(rows(), Rows{"line 14\n", "line 15\n", "line 16\n"});
+      CHECK_EQ(term.display().caret(), Vector{9, 4});
+      for (auto i = 0; i < 4; ++i) {
+        send(pageUp.c_str());
+      }
+      CHECK_EQ(area.cursor(), Vector{7, 4});
+      CHECK_EQ(area.scroll(), Vector{0, 2});
+      CHECK_EQ(rows(), Rows{"line 02\n", "line 03\n", "line 04\n"});
       send(pageUp.c_str());
-      send(pageUp.c_str());
-      send(pageUp.c_str());
-      CHECK_EQ(area.cursor(), Vector{7, 3});
+      CHECK_EQ(area.cursor(), Vector{7, 1});
       CHECK_EQ(area.scroll(), Vector{0, 0});
-      CHECK_EQ(rows(), Rows{"line 00\n", "line 01\n", "line 02\n", "line 03\n"});
+      CHECK_EQ(rows(), Rows{"line 00\n", "line 01\n", "line 02\n"});
       send(pageUp.c_str()); // not beyond the beginning
       CHECK_EQ(area.cursor(), Vector{7, 0});
       CHECK_EQ(area.scroll(), Vector{0, 0});
-      send(pageUp.c_str());
-      CHECK_EQ(area.cursor(), Vector{7, 0});
       send(pageDown.c_str());
-      CHECK_EQ(area.cursor(), Vector{7, 4});
-      CHECK_EQ(area.scroll(), Vector{0, 4}); // the cursor is in the first row, as it was
-      CHECK_EQ(rows(), Rows{"line 04\n", "line 05\n", "line 06\n", "line 07\n"});
+      CHECK_EQ(area.cursor(), Vector{7, 3});
+      CHECK_EQ(area.scroll(), Vector{0, 3}); // the cursor is in the first row, as it was
+      CHECK_EQ(rows(), Rows{"line 03\n", "line 04\n", "line 05\n"});
       for (auto i = 0; i < 3; ++i) {
         send(pageDown.c_str());
       }
-      CHECK_EQ(area.cursor(), Vector{7, 16});
-      CHECK_EQ(area.scroll(), Vector{0, 16});
+      CHECK_EQ(area.cursor(), Vector{7, 12});
+      CHECK_EQ(area.scroll(), Vector{0, 12});
+      for (auto i = 0; i < 2; ++i) {
+        send(pageDown.c_str());
+      }
+      CHECK_EQ(area.cursor(), Vector{7, 18});
+      CHECK_EQ(area.scroll(), Vector{0, 17});
       send(pageDown.c_str()); // the last page: to the last line, and the area shows the last lines
       CHECK_EQ(area.cursor(), Vector{7, 19});
-      CHECK_EQ(area.scroll(), Vector{0, 16});
-      CHECK_EQ(rows(), Rows{"line 16\n", "line 17\n", "line 18\n", "line 19\n"});
+      CHECK_EQ(area.scroll(), Vector{0, 17});
+      CHECK_EQ(rows(), Rows{"line 17\n", "line 18\n", "line 19\n"});
       send(pageDown.c_str());
       CHECK_EQ(area.cursor(), Vector{7, 19});
       CHECK_EQ(area.contents().substr(0, 7), "line 00"); // nothing was typed or deleted by all that
@@ -3058,10 +3068,11 @@ TEST_CASE("UI Window") {
       send("\x1b[A"); // the third line
       send("\x1b[F"); // its end
       CHECK_EQ(area.cursor(), Vector{21, 2});
-      send("\x1b[5~"); // a page is two lines here: the first line, which is shorter
-      CHECK_EQ(area.cursor(), Vector{17, 0});
+      send("\x1b[5~"); // a page is one line here: the first horizontal scrollbar takes a row
+      CHECK_EQ(area.cursor(), Vector{1, 1});
+      CHECK_EQ(area.scroll().y(), 1);
       send("\x1b[6~"); // and back to a longer one: the column stays where it was
-      CHECK_EQ(area.cursor(), Vector{17, 2});
+      CHECK_EQ(area.cursor(), Vector{1, 2});
       send("\x1b[B"); // the last line is "d"
       send("\x1b[6~");
       CHECK_EQ(area.cursor(), Vector{1, 3});
@@ -3331,6 +3342,194 @@ TEST_CASE("UI Window") {
       button.on<KeyEvent>([&keys](const Element &, const jwezel::Event &event) {keys += event.is<KeyEvent>(); return false;});
       send("a");
       CHECK_EQ(keys, 1);
+    }
+  }
+
+  SUBCASE("Scrollbars") {
+    auto send{
+      [&](const char *input) {
+        REQUIRE_NE(fputs(input, inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+      }
+    };
+    const auto glyph{
+      [&](jwezel::Dim x, jwezel::Dim y) {
+        return term.display().text().data[static_cast<size_t>(y)][static_cast<size_t>(x)].rune;
+      }
+    };
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"}, nullptr, &plain)};
+
+    SUBCASE("Standalone bar") {
+      auto bar{jwezel::ui::ScrollBar(w1, Rectangle{2, 1, 3, 9})};
+      std::vector<Dim> offsets;
+      bar.onScroll(
+        [&offsets](const jwezel::ui::Element &, const jwezel::Event &event) {
+          offsets.push_back(event.as<jwezel::ui::ScrollEvent>().offset());
+          return true;
+        }
+      );
+      bar.set(20, 4, 0);
+      CHECK_EQ(glyph(3, 2), U'█'); // 8 rows, 4 of 20 visible: thumb 2 at the top
+      CHECK_EQ(glyph(3, 3), U'█');
+      CHECK_EQ(glyph(3, 4), U'│');
+      send("\x1b[<65;4;3M"); // wheel down over the bar
+      CHECK_EQ(bar.offset(), 1);
+      REQUIRE_EQ(offsets.size(), 1);
+      CHECK_EQ(offsets.back(), 1);
+      send("\x1b[<0;4;4M"); // press on the thumb at row 1
+      send("\x1b[<32;4;8M"); // drag it down to row 5
+      CHECK_EQ(bar.offset(), 12);
+      send("\x1b[<0;4;8m");
+      REQUIRE_EQ(offsets.size(), 2);
+      CHECK_EQ(offsets.back(), 12);
+      send("\x1b[<0;4;3M"); // click the track before the thumb
+      send("\x1b[<0;4;3m");
+      CHECK_EQ(bar.offset(), 8); // one page (4 rows) back
+      CHECK_EQ(offsets.back(), 8);
+      bar.set(20, 0, 99); // nothing visible, offset clamped
+      CHECK_EQ(bar.offset(), 20);
+    }
+
+    SUBCASE("List box") {
+      std::vector<Text> items;
+      for (int i = 0; i < 10; ++i) {
+        items.emplace_back(std::format("Item {}", i));
+      }
+      auto list{jwezel::ui::ListBox(w1, Rectangle{1, 1, 15, 5}, jwezel::ui::listSource(items))};
+      CHECK_EQ(list.current(), 0);
+      CHECK_EQ(glyph(15, 2), U'█'); // 4 rows, 4 of 10 visible: thumb 2 at the top
+      CHECK_EQ(glyph(15, 3), U'█');
+      CHECK_EQ(glyph(15, 4), U'│');
+      send("\x1b[<0;16;5M"); // click the track after the thumb
+      send("\x1b[<0;16;5m");
+      CHECK_EQ(list.first(), 4); // one page (4 rows)
+      CHECK_EQ(list.current(), 0); // the bar does not move the current item
+      CHECK(list.selection().empty());
+      send("\x1b[<0;16;4M"); // press the thumb at its row 1
+      send("\x1b[<32;16;2M"); // drag above the widget: to the top
+      send("\x1b[<0;16;2m");
+      CHECK_EQ(list.first(), 0);
+      CHECK_EQ(list.current(), 0);
+      CHECK_EQ(list.preferredSize(), (Vector{9, 8})); // the bar column is part of the width for overflowing content
+    }
+
+    SUBCASE("Drop down popup") {
+      std::vector<Text> items;
+      for (int i = 0; i < 10; ++i) {
+        items.emplace_back(std::format("Item {}", i));
+      }
+      auto drop{jwezel::ui::DropDown(w1, Rectangle{1, 1, 13, 2}, items)};
+      drop.maxRows(5);
+      w1.focus(&drop);
+      send("\x1b[B"); // open with Down
+      REQUIRE(drop.isOpen());
+      // popup is 12 + 1 columns wide, 5 rows at content (1, 2): bar at display x 14, rows 3..7
+      CHECK_EQ(glyph(14, 3), U'█');
+      CHECK_EQ(glyph(14, 5), U'█');
+      CHECK_EQ(glyph(14, 6), U'│');
+      CHECK_EQ(glyph(8, 3), U'0'); // item "Item 0" is not covered
+      send("\x1b[<0;15;7M"); // click the track after the thumb
+      send("\x1b[<0;15;7m");
+      CHECK_EQ(glyph(8, 3), U'5'); // the popup scrolled to "Item 5"
+      CHECK_EQ(drop.selected(), 0);
+      send("\x1b"); // close
+      CHECK_FALSE(drop.isOpen());
+    }
+
+    SUBCASE("Menu popup") {
+      std::vector<jwezel::ui::MenuItem> items(10);
+      for (int i = 0; i < 10; ++i) {
+        items[static_cast<size_t>(i)].text = Text{std::format("Item {}", i)};
+      }
+      auto menu{jwezel::ui::Menu(w1, Rectangle{1, 1, 11, 2}, items)};
+      menu.maxRows(4);
+      menu.open();
+      REQUIRE(menu.isOpen());
+      CHECK_EQ(glyph(12, 3), U'█'); // 4 rows, 4 of 10 visible: thumb 2 at the top
+      CHECK_EQ(glyph(12, 4), U'█');
+      CHECK_EQ(glyph(12, 5), U'│');
+    }
+
+    SUBCASE("Text area") {
+      auto area{jwezel::ui::TextArea(w1, Rectangle{1, 1, 19, 5}, "one\ntwo\nthree\nfour\nfive\nsix")};
+      CHECK_EQ(area.scroll(), (Vector{0, 2})); // the caret is at the end, visible
+      CHECK_EQ(glyph(19, 2), U'│'); // 4 rows, 4 of 6 visible: thumb 3 at offset 2
+      CHECK_EQ(glyph(19, 5), U'█');
+      send("\x1b[<64;3;3M"); // wheel up over the text area
+      CHECK_EQ(area.scroll(), (Vector{0, 1}));
+      CHECK_EQ(area.cursor(), (Vector{3, 5}));
+      CHECK_FALSE(term.display().caret()); // the caret is scrolled out of view
+      send("\x1b[<64;3;3M");
+      CHECK_EQ(area.scroll(), (Vector{0, 0}));
+      CHECK_EQ(glyph(2, 2), U'o');
+      send("\x1b[<0;20;4M"); // press on the thumb at row 1
+      send("\x1b[<32;20;5M"); // drag to row 2: the end
+      CHECK_EQ(area.scroll(), (Vector{0, 2}));
+      CHECK_EQ(area.cursor(), (Vector{3, 5}));
+      send("\x1b[<0;20;5m");
+      send("X"); // a key pulls the caret back into view and edits there
+      CHECK_EQ(area.contents(), "one\ntwo\nthree\nfour\nfive\nsixX");
+      CHECK_EQ(area.cursor(), (Vector{4, 5}));
+    }
+
+    SUBCASE("Text area horizontal bar") {
+      auto area{
+        jwezel::ui::TextArea(w1, Rectangle{1, 1, 19, 5}, "a very long line that does not fit\nshort")
+      };
+      CHECK_EQ(area.scroll(), (Vector{0, 0}));
+      // the 2 lines fit in 4 rows, but the long line needs a horizontal bar in row 3
+      CHECK_EQ(glyph(2, 5), U'█');  // 18 columns, 18 of 35 visible: thumb 9 at the left
+      CHECK_EQ(glyph(10, 5), U'█');
+      CHECK_EQ(glyph(11, 5), U'─');
+      send("\x1b[<0;7;6M"); // press the thumb at column 4
+      send("\x1b[<32;16;6M"); // drag to column 13
+      CHECK_EQ(area.scroll().x(), 17); // the end
+      CHECK_EQ(area.cursor(), (Vector{5, 1}));
+      send("\x1b[<0;16;6m");
+      CHECK_EQ(glyph(11, 5), U'█'); // thumb 9 at the right
+      CHECK_EQ(glyph(2, 5), U'─');
+    }
+
+    SUBCASE("Text area exact width") {
+      auto area{jwezel::ui::TextArea(w1, Rectangle{1, 1, 11, 3}, "abcdefghij")}; // 10 columns, 2 rows
+      CHECK_EQ(area.scroll().y(), 0);
+      CHECK_EQ(glyph(11, 2), U' '); // the line fits the viewport exactly: no vertical bar
+      CHECK_EQ(glyph(2, 3), U' '); // and no horizontal bar in the last row
+    }
+
+    SUBCASE("Text area with both bars") {
+      auto area{
+        jwezel::ui::TextArea(w1, Rectangle{1, 1, 19, 5}, "one\ntwo\nthree\nfour\nfive\nsix and a long tail")
+      };
+      // 18x4, six lines and a 19-column line: the viewport is 17x3
+      CHECK_EQ(area.scroll(), (Vector{3, 3}));
+      CHECK_EQ(glyph(19, 2), U'│'); // vertical: thumb 2 of 6 at offset 3 starts at row 1
+      CHECK_EQ(glyph(19, 3), U'█');
+      CHECK_EQ(glyph(19, 4), U'█');
+      CHECK_EQ(glyph(2, 5), U'─');  // horizontal: thumb 14 of 20 at offset 3 starts at column 3
+      CHECK_EQ(glyph(5, 5), U'█');
+      CHECK_EQ(glyph(18, 5), U'█');
+      CHECK_EQ(glyph(19, 5), U' '); // the corner below the vertical bar is not painted
+    }
+
+    SUBCASE("Clipped inside popup") {
+      auto w2{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 14, 8}, Text{"S"}, nullptr, &plain)};
+      std::vector<Text> items;
+      for (int i = 0; i < 4; ++i) {
+        items.emplace_back(std::format("Item {}", i));
+      }
+      auto drop{jwezel::ui::DropDown(w2, Rectangle{1, 2, 12, 3}, items)};
+      w2.focus(&drop);
+      term.focus(&w2);
+      send("\x1b[B");
+      REQUIRE(drop.isOpen());
+      // The 12x6 content shows a popup of 3 rows: it needs a bar even though all 4 items fit into maxRows
+      CHECK_EQ(glyph(13, 4), U'█');
+      CHECK_EQ(glyph(13, 5), U'█');
+      CHECK_EQ(glyph(13, 6), U'│');
+      CHECK_EQ(glyph(12, 4), U' '); // the right glyph of the item is not covered by the bar
+      send("\x1b");
     }
   }
 

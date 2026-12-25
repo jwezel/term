@@ -57,5 +57,6 @@ shortcut mechanism.
 Widgets render `Text` and `Char` cells onto the terminal window's content surface; the `ui::Window`'s frame drawing is
 below them. Widget areas are offset from content coordinates by the decoration insets, so a widget at content position
 (0, 0) sits just inside the frame. Layout and geometry changes mark the affected regions; the display update mechanism
-writes only the necessary terminal changes. This keeps rendering, terminal control, and application behavior in
-separate layers.
+writes only the necessary terminal changes. Scrollbars are painted by their widget or container into its own canvas
+when the content exceeds the viewport; the standalone `ScrollBar` is a regular widget in the same picture. This keeps
+rendering, terminal control, and application behavior in separate layers.

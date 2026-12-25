@@ -38,6 +38,7 @@ sources = [
   'src/ui/popup_choice.cc',
   'src/ui/popup_window.cc',
   'src/ui/root.cc',
+  'src/ui/scroll_bar.cc',
   'src/ui/text_buffer.cc',
   'src/ui/text_input.cc',
   'src/ui/ui.cc',
@@ -81,6 +82,7 @@ headers = [
   'src/ui/popup_choice.hh',
   'src/ui/popup_window.hh',
   'src/ui/root.hh',
+  'src/ui/scroll_bar.hh',
   'src/ui/selection.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
@@ -136,6 +138,7 @@ test_exe = executable(
   'test/ext_ui/test_list_editor.cc',
   'test/ui/test_list_source.cc',
   'test/ui/test_style.cc',
+  'test/ui/test_scroll_bar.cc',
   'test/ui/test_text_buffer.cc',
   'test/ui/test_ui.cc',
   link_with: shlib,
@@ -200,6 +203,7 @@ if doxygen.found()
     'docs/ads/0014-lazy-lists.md',
     'docs/ads/0015-demo-and-docs.md',
     'docs/ads/0016-window-management.md',
+    'docs/ads/0017-scrollbars.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -242,6 +246,7 @@ if doxygen.found()
     'docs/ads/0014-lazy-lists.md',
     'docs/ads/0015-demo-and-docs.md',
     'docs/ads/0016-window-management.md',
+    'docs/ads/0017-scrollbars.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

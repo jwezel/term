@@ -36,6 +36,12 @@ struct Brackets {
 };
 
 ///
+/// Glyphs of a scrollbar: the track and the thumb, each one display column wide
+struct ScrollBarGlyphs {
+  std::string_view track; ///< Glyph drawn on the track
+  std::string_view thumb; ///< Glyph drawn on the thumb
+};
+
 /// Glyphs by widget state
 using BracketsByState = std::array<Brackets, WidgetStates>;
 
@@ -79,6 +85,8 @@ struct UiStyle {
   std::string_view menuCheck{"✓"}; ///< Mark in front of a checked menu item.
   std::string_view menuSubmenu{"▸"}; ///< Mark after a menu item that opens a submenu.
   PopupPlacement popupPlacement{PopupPlacement::inside}; ///< Where a popup of a choice control opens.
+  ScrollBarGlyphs scrollBarVertical{"│", "█"}; ///< Glyphs of a vertical scrollbar.
+  ScrollBarGlyphs scrollBarHorizontal{"─", "█"}; ///< Glyphs of a horizontal scrollbar.
 };
 
 ///
@@ -117,5 +125,11 @@ inline constexpr std::string_view listCurrentRole{"list.current"};
 inline constexpr std::string_view listCurrentSelectedRole{"list.current.selected"};
 /// Color role for a disabled list box item.
 inline constexpr std::string_view listDisabledRole{"list.disabled"};
+/// Color role for the track of a scrollbar.
+inline constexpr std::string_view scrollBarRole{"scrollbar"};
+/// Color role for the thumb of a scrollbar.
+inline constexpr std::string_view scrollBarThumbRole{"scrollbar.thumb"};
+/// Color role for the thumb of a scrollbar that is being dragged.
+inline constexpr std::string_view scrollBarThumbActiveRole{"scrollbar.thumb.active"};
 
 } // namespace jwezel::ui

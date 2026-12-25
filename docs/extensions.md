@@ -11,7 +11,8 @@ allows an application to interpret the selected subset separately, such as marki
 
 `choices()` returns all rows, while `selected()` returns selected values in list order. `add()`, `editSelected()`, and
 `removeSelected()` update the rows. The editor owns its list, line edit, and buttons as value members, and the parent
-container must outlive the editor.
+container must outlive the editor. Its list is a `ListBox`, so it shows a scrollbar when it has more choices than
+rows.
 
 `onChange()` reports user-driven selection or choice changes through [`ListEditorEvent`](\ref
 jwezel::ui::ListEditorEvent). Direct calls to the three choice-editing methods are silent. The address dialog in
