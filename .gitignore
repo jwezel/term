@@ -4,3 +4,9 @@
 build
 packages/
 release
+.hermes/
+.mypy/
+.in
+.out
+compile_commands.json
+compile_flags.txt

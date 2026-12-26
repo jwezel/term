@@ -1,7 +1,0 @@
--I/home/j/.conan2/p/docte369cf786eca75/p/include
--I/home/j/.conan2/p/froze7ac551bf2fb61/p/include
--I/home/j/.conan2/p/xxhas184c2447df15f/p/include
--I/home/j/.conan2/p/rxcppf4685b47b9082/p/include
--I/home/j/.conan2/p/tl-op13fe2cb895876/p/include
--I/home/j/.conan2/p/utfcpa94034b6c6262/p/include
--I/home/j/.conan2/p/utfcpa94034b6c6262/p/include/utf8cpp
