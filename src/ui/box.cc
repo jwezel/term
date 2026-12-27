@@ -1,4 +1,5 @@
 #include "box.hh"
+#include "layout_weights.hh"
 #include "surface_host.hh"
 
 #include <algorithm>
@@ -110,25 +111,16 @@ void Box::layout() {
     fitTotal = mainLength;
   }
   const auto stretchLength{toDim(mainLength - fitTotal)};
-  auto weightSum{0.};
-  for (auto i = 0; i < count; ++i) {
+  std::vector<double> stretchWeights(static_cast<std::size_t>(count), 0.);
+  for (Dim i{0}; i < count; ++i) {
     if (sizing(i) == LayoutSize::stretch) {
-      weightSum += weight(i);
+      stretchWeights[static_cast<std::size_t>(i)] = weight(i);
     }
   }
-  if (weightSum > 0.) {
-    auto accumulatedWeight{0.};
-    auto previous{Dim{0}};
-    for (auto i = 0; i < count; ++i) {
-      if (sizing(i) != LayoutSize::stretch) {
-        continue;
-      }
-      accumulatedWeight += weight(i);
-      const auto end{toDim(
-        std::llround(static_cast<double>(stretchLength) * accumulatedWeight / weightSum)
-      )};
-      lengths[static_cast<size_t>(i)] = toDim(end - previous);
-      previous = end;
+  const auto stretchLengths{weightedLengths(stretchWeights, count, stretchLength)};
+  for (Dim i{0}; i < count; ++i) {
+    if (sizing(i) == LayoutSize::stretch) {
+      lengths[static_cast<std::size_t>(i)] = stretchLengths[static_cast<std::size_t>(i)];
     }
   }
 

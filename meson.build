@@ -78,6 +78,7 @@ headers = [
   'src/ui/group_box.hh',
   'src/ui/horizontal_box.hh',
   'src/ui/label.hh',
+  'src/ui/layout_weights.hh',
   'src/ui/line_edit.hh',
   'src/ui/list_box.hh',
   'src/ext_ui/list_editor.hh',
@@ -152,6 +153,7 @@ test_exe = executable(
   'test/ui/test_scroll_bar.cc',
   'test/ui/test_text_buffer.cc',
   'test/ui/test_ui.cc',
+  'test/ui/test_layout_weights.cc',
   link_with: shlib,
   dependencies: [test_dep, lib_dep],
   include_directories: lib_incdir
