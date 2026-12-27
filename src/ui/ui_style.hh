@@ -43,11 +43,14 @@ struct ScrollBarGlyphs {
 };
 
 ///
-/// Glyphs of a checkbox
-struct CheckboxGlyphs {
-  std::string_view unchecked{"[ ]"}; ///< Checkbox glyph when unchecked.
-  std::string_view checked{"[✓]"};  ///< Checkbox glyph when checked.
+/// Glyphs of a toggle button (unchecked and checked state)
+struct ToggleGlyphs {
+  std::string_view unchecked{"[ ]"}; ///< Glyph when unchecked.
+  std::string_view checked{"[✓]"};   ///< Glyph when checked.
 };
+
+/// Compatibility alias for existing checkbox style code.
+using CheckboxGlyphs = ToggleGlyphs;
 
 /// Glyphs by widget state
 using BracketsByState = std::array<Brackets, WidgetStates>;
@@ -94,7 +97,8 @@ struct UiStyle {
   PopupPlacement popupPlacement{PopupPlacement::inside}; ///< Where a popup of a choice control opens.
   ScrollBarGlyphs scrollBarVertical{"│", "█"}; ///< Glyphs of a vertical scrollbar.
   ScrollBarGlyphs scrollBarHorizontal{"─", "█"}; ///< Glyphs of a horizontal scrollbar.
-  CheckboxGlyphs checkbox{}; ///< Checkbox glyphs.
+  ToggleGlyphs checkbox{}; ///< Checkbox glyphs.
+  ToggleGlyphs radioButton{"( )", "(•)"}; ///< Radio-button glyphs.
 };
 
 ///
@@ -109,6 +113,8 @@ auto defaultUiStyle() -> const UiStyle &;
 inline constexpr std::array<std::string_view, WidgetStates> buttonRoles{"button", "button.focus", "button.active"};
 /// Checkbox color roles in `WidgetState` order.
 inline constexpr std::array<std::string_view, WidgetStates> checkboxRoles{"checkbox", "checkbox.focus", "checkbox.active"};
+/// Radio-button color roles in `WidgetState` order.
+inline constexpr std::array<std::string_view, WidgetStates> radioButtonRoles{"radio", "radio.focus", "radio.active"};
 /// Text-input color roles in `WidgetState` order.
 inline constexpr std::array<std::string_view, WidgetStates> inputRoles{"input", "input.focus", "input.active"};
 /// Drop-down color roles in `WidgetState` order.

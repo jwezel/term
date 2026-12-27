@@ -1,5 +1,6 @@
 #include "ui/action.hh"
 #include "ui/button.hh"
+#include "ui/button_group.hh"
 #include "ui/checkbox.hh"
 #include "ui/color_style.hh"
 #include "ui/decoration.hh"
@@ -12,6 +13,7 @@
 #include "ui/focus_group.hh"
 #include "ui/menu.hh"
 #include "ui/menu_bar.hh"
+#include "ui/radio_button.hh"
 #include "ui/text_area.hh"
 #include "ui/scroll_bar.hh"
 #include "ui/vertical_box.hh"
@@ -101,7 +103,7 @@ constexpr ColorRoles<4> paintRoles{
 constexpr ColorStyle paint{paintRoles};
 
 // Colors for every widget; the attributes are there to see that they are taken away again
-constexpr ColorRoles<13> widgetRoles{
+constexpr ColorRoles<16> widgetRoles{
   {"label", jwezel::CharAttributes{jwezel::RgbYellow}},
   {"button", jwezel::CharAttributes{jwezel::RgbBlue}},
   {"button.focus", jwezel::CharAttributes{jwezel::RgbGreen}},
@@ -115,6 +117,9 @@ constexpr ColorRoles<13> widgetRoles{
   {"checkbox", jwezel::CharAttributes{jwezel::RgbCyan}},
   {"checkbox.focus", jwezel::CharAttributes{jwezel::RgbGreen}},
   {"checkbox.active", jwezel::CharAttributes{jwezel::RgbNone, jwezel::RgbRed, jwezel::reverse}},
+  {"radio", jwezel::CharAttributes{jwezel::RgbCyan}},
+  {"radio.focus", jwezel::CharAttributes{jwezel::RgbGreen}},
+  {"radio.active", jwezel::CharAttributes{jwezel::RgbNone, jwezel::RgbRed, jwezel::reverse}},
 };
 constexpr ColorStyle widgetColors{widgetRoles};
 
@@ -885,6 +890,305 @@ TEST_CASE("UI Window") {
         REQUIRE_FALSE(fflush(inputWrite));
         term.runEvent();
         CHECK_EQ(calls, 1);
+      }
+    }
+    SUBCASE("Radio button") {
+      auto radio{jwezel::ui::RadioButton(w1, Rectangle{0, 0, 14, 1}, Text{"Choice"}, false)};
+      auto test2{test};
+      test2.patch(Text{"( ) Choice"}, Vector{1, 1});
+      CHECK_EQ(term.display().text(), test2);
+      CHECK_FALSE(radio.checked());
+      CHECK_EQ(radio.focusPolicy(), jwezel::ui::FocusPolicy::strong);
+      CHECK_EQ(w1.focus(), &radio);
+      CHECK_EQ(radio.preferredSize().x(), Dim{10});
+      CHECK_EQ(radio.preferredSize().y(), Dim{1});
+
+      SUBCASE("Space selects it and a second Space keeps it selected") {
+        int calls{0};
+        bool state{false};
+        radio.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &event) {
+          ++calls;
+          state = event.as<jwezel::ui::ToggleEvent>().checked();
+          return true;
+        });
+        REQUIRE_NE(fputs(" ", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK(radio.checked());
+        CHECK_EQ(calls, 1);
+        CHECK(state);
+        auto test3{test};
+        test3.patch(Text{"(•) Choice"}, Vector{1, 1});
+        CHECK_EQ(term.display().text(), test3);
+        REQUIRE_NE(fputs(" ", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK(radio.checked());
+        CHECK_EQ(calls, 1);
+      }
+
+      SUBCASE("Enter selects it") {
+        REQUIRE_NE(fputs("\r", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK(radio.checked());
+      }
+
+      SUBCASE("Click selects it and clicking again keeps it selected") {
+        int calls{0};
+        radio.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        auto send{
+          [&](const char *input) {
+            REQUIRE_NE(fputs(input, inputWrite), EOF);
+            REQUIRE_FALSE(fflush(inputWrite));
+            term.runEvent();
+          }
+        };
+        send("\x1b[<0;2;2M");
+        send("\x1b[<0;2;2m");
+        CHECK(radio.checked());
+        CHECK_EQ(calls, 1);
+        send("\x1b[<0;2;2M");
+        send("\x1b[<0;2;2m");
+        CHECK(radio.checked());
+        CHECK_EQ(calls, 1);
+      }
+
+      SUBCASE("Programmatic checked is silent") {
+        int calls{0};
+        radio.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        radio.checked(true);
+        CHECK(radio.checked());
+        CHECK_EQ(calls, 0);
+        auto test3{test};
+        test3.patch(Text{"(•) Choice"}, Vector{1, 1});
+        CHECK_EQ(term.display().text(), test3);
+        radio.checked(false);
+        CHECK_FALSE(radio.checked());
+        CHECK_EQ(calls, 0);
+      }
+
+      SUBCASE("Actions run when selected") {
+        int calls{0};
+        jwezel::ui::Action selectAction{[&calls] {++calls;}};
+        radio.add(selectAction);
+        REQUIRE_NE(fputs(" ", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK_EQ(calls, 1);
+      }
+    }
+
+    SUBCASE("Button group") {
+      auto first{jwezel::ui::RadioButton(w1, Rectangle{0, 0, 12, 1}, Text{"One"})};
+      auto second{jwezel::ui::RadioButton(w1, Rectangle{0, 2, 12, 3}, Text{"Two"})};
+      auto third{jwezel::ui::RadioButton(w1, Rectangle{0, 4, 12, 5}, Text{"Three"})};
+      jwezel::ui::ButtonGroup group{};
+      group.add(first);
+      group.add(second);
+      group.add(third);
+      auto send{
+        [&](const char *input) {
+          REQUIRE_NE(fputs(input, inputWrite), EOF);
+          REQUIRE_FALSE(fflush(inputWrite));
+          term.runEvent();
+        }
+      };
+
+      SUBCASE("Programmatic selection is silent and exclusive") {
+        int changes{0};
+        first.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++changes; return true;});
+        second.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++changes; return true;});
+        group.select(second);
+        CHECK_EQ(group.selected(), &second);
+        CHECK_FALSE(first.checked());
+        CHECK(second.checked());
+        CHECK_FALSE(third.checked());
+        CHECK_EQ(changes, 0);
+        group.clearSelection();
+        CHECK_EQ(group.selected(), nullptr);
+        CHECK_FALSE(second.checked());
+      }
+
+      SUBCASE("Arrow keys move focus and selection and wrap") {
+        int changes{0};
+        bool lastState{false};
+        auto watch{
+          [&](jwezel::ui::RadioButton &radio) {
+            radio.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &event) {
+              ++changes;
+              lastState = event.as<jwezel::ui::ToggleEvent>().checked();
+              return true;
+            });
+          }
+        };
+        watch(first);
+        watch(second);
+        watch(third);
+        group.select(first);
+        send("\x1b[C"); // Right -> second
+        CHECK_EQ(w1.focus(), &second);
+        CHECK_EQ(group.selected(), &second);
+        CHECK_FALSE(first.checked());
+        CHECK(second.checked());
+        CHECK_EQ(changes, 2); // first false, second true
+        CHECK(lastState);
+        send("\x1b[D"); // Left -> first
+        CHECK_EQ(w1.focus(), &first);
+        CHECK_EQ(group.selected(), &first);
+        CHECK_EQ(changes, 4);
+        send("\x1b[D"); // Left from first wraps to third
+        CHECK_EQ(w1.focus(), &third);
+        CHECK_EQ(group.selected(), &third);
+        CHECK_EQ(changes, 6);
+        send("\x1b[A"); // Up -> second
+        CHECK_EQ(w1.focus(), &second);
+        CHECK_EQ(group.selected(), &second);
+      }
+
+      SUBCASE("Tab enters and leaves the group as one stop") {
+        auto next{jwezel::ui::Button(w1, Rectangle{0, 6, 8, 7}, Text{"Next"})};
+        REQUIRE_EQ(w1.focus(), &first);
+        send("\t");
+        CHECK_EQ(w1.focus(), &next); // leaves the group
+        send("\x1b[Z"); // Shift-Tab enters at the last member
+        CHECK_EQ(w1.focus(), &third);
+        send("\t");
+        CHECK_EQ(w1.focus(), &next);
+      }
+
+      SUBCASE("Adding a checked radio keeps the existing selection") {
+        group.select(first);
+        auto fourth{jwezel::ui::RadioButton(w1, Rectangle{0, 8, 12, 9}, Text{"Four"}, true)};
+        group.add(fourth);
+        CHECK_EQ(group.selected(), &first);
+        CHECK_FALSE(fourth.checked());
+        group.remove(second);
+        CHECK_FALSE(group.contains(second));
+        CHECK_EQ(group.buttons().size(), 3);
+      }
+
+      SUBCASE("A radio cannot be in two groups") {
+        jwezel::ui::ButtonGroup other{};
+        CHECK_THROWS_AS(other.add(first), std::invalid_argument);
+        CHECK_EQ(first.group(), &group);
+      }
+
+      SUBCASE("Only the newly selected radio triggers actions") {
+        int firstActions{0};
+        int secondActions{0};
+        jwezel::ui::Action firstAction{[&firstActions] {++firstActions;}};
+        jwezel::ui::Action secondAction{[&secondActions] {++secondActions;}};
+        first.add(firstAction);
+        second.add(secondAction);
+        group.select(first);
+        send("\x1b[C"); // Right -> second
+        CHECK_EQ(firstActions, 0);
+        CHECK_EQ(secondActions, 1);
+      }
+
+      SUBCASE("Selecting a non-member throws") {
+        auto stranger{jwezel::ui::RadioButton(w1, Rectangle{0, 6, 12, 7}, Text{"Stranger"})};
+        CHECK_THROWS_AS(group.select(stranger), std::invalid_argument);
+        CHECK_EQ(group.selected(), nullptr);
+      }
+
+      SUBCASE("Checked radio added to an empty group becomes selected") {
+        auto only{jwezel::ui::RadioButton(w1, Rectangle{0, 6, 12, 7}, Text{"Only"}, true)};
+        jwezel::ui::ButtonGroup empty{};
+        empty.add(only);
+        CHECK_EQ(empty.selected(), &only);
+        CHECK(only.checked());
+      }
+
+      SUBCASE("Vector constructor adds in order and rolls back conflicts") {
+        auto a{jwezel::ui::RadioButton(w1, Rectangle{0, 6, 12, 7}, Text{"A"})};
+        auto b{jwezel::ui::RadioButton(w1, Rectangle{0, 8, 12, 9}, Text{"B"})};
+        jwezel::ui::ButtonGroup built{std::vector<jwezel::ui::RadioButton *>{&a, &b}};
+        CHECK_EQ(built.selected(), nullptr);
+        CHECK_EQ(built.buttons().size(), 2);
+        CHECK_EQ(a.group(), &built);
+        CHECK_EQ(b.group(), &built);
+        auto buildConflicting = [&] {
+          jwezel::ui::ButtonGroup conflicting{std::vector<jwezel::ui::RadioButton *>{&third, &a}};
+        };
+        CHECK_THROWS_AS(buildConflicting(), std::invalid_argument);
+        CHECK_EQ(third.group(), &group);
+        CHECK_EQ(a.group(), &built);
+        auto c{jwezel::ui::RadioButton(w1, Rectangle{0, 10, 12, 11}, Text{"C"})};
+        auto buildLaterConflict = [&] {
+          jwezel::ui::ButtonGroup conflicting{std::vector<jwezel::ui::RadioButton *>{&c, &a}};
+        };
+        CHECK_THROWS_AS(buildLaterConflict(), std::invalid_argument);
+        CHECK_EQ(c.group(), nullptr);
+        CHECK_EQ(a.group(), &built);
+      }
+
+      SUBCASE("Destroying a selected radio clears the group selection") {
+        {
+          jwezel::ui::RadioButton temp{w1, Rectangle{0, 6, 12, 7}, Text{"Temp"}};
+          group.add(temp);
+          group.select(temp);
+          REQUIRE_EQ(group.selected(), &temp);
+          CHECK(temp.checked());
+        }
+        CHECK_EQ(group.selected(), nullptr);
+        CHECK_EQ(group.buttons().size(), 3);
+      }
+
+      SUBCASE("Destroying the group leaves its radios usable") {
+        auto a{jwezel::ui::RadioButton(w1, Rectangle{0, 6, 12, 7}, Text{"A"})};
+        auto b{jwezel::ui::RadioButton(w1, Rectangle{0, 8, 12, 9}, Text{"B"})};
+        {
+          jwezel::ui::ButtonGroup local{};
+          local.add(a);
+          local.add(b);
+          local.select(b);
+        }
+        CHECK_EQ(a.group(), nullptr);
+        CHECK_EQ(b.group(), nullptr);
+        CHECK_FALSE(a.checked());
+        CHECK(b.checked());
+        a.checked(true);
+        CHECK(a.checked());
+      }
+
+      SUBCASE("Removing a selected radio clears it and allows another group") {
+        group.select(second);
+        REQUIRE(second.checked());
+        group.remove(second);
+        CHECK_EQ(group.selected(), nullptr);
+        CHECK_FALSE(second.checked());
+        CHECK_FALSE(group.contains(second));
+        jwezel::ui::ButtonGroup other{};
+        other.add(second);
+        CHECK_EQ(second.group(), &other);
+        other.select(second);
+        CHECK(second.checked());
+      }
+
+      SUBCASE("Arrow keys skip radios that cannot take focus") {
+        group.select(first);
+        second.focusPolicy(jwezel::ui::FocusPolicy::none);
+        send("\x1b[C"); // Right from first skips second -> third
+        CHECK_EQ(w1.focus(), &third);
+        CHECK_EQ(group.selected(), &third);
+        CHECK_FALSE(second.checked());
+        send("\x1b[C"); // Right from third wraps to first, skipping second again
+        CHECK_EQ(w1.focus(), &first);
+        CHECK_EQ(group.selected(), &first);
+        CHECK_FALSE(second.checked());
+      }
+
+      SUBCASE("Arrow keys stay put when no other radio can take focus") {
+        group.select(first);
+        second.focusPolicy(jwezel::ui::FocusPolicy::none);
+        third.focusPolicy(jwezel::ui::FocusPolicy::none);
+        send("\x1b[C");
+        CHECK_EQ(w1.focus(), &first);
+        CHECK_EQ(group.selected(), &first);
+        CHECK_FALSE(second.checked());
+        CHECK_FALSE(third.checked());
       }
     }
     SUBCASE("Tab reaches a checkbox") {
@@ -2513,6 +2817,17 @@ TEST_CASE("UI Window") {
         click(1, 11); // display position: content (0, 10)
         CHECK_EQ(w1.focus(), &check);
         CHECK_EQ(cell(1, 11).attributes.fg, jwezel::RgbGreen); // checkbox.focus
+        send("\x1b[<0;2;12M"); // press: active
+        CHECK_EQ(cell(1, 11).attributes.bg, jwezel::RgbRed);
+        send("\x1b[<0;2;12m"); // release
+        CHECK_EQ(cell(1, 11).attributes.bg, jwezel::RgbNone);
+      }
+      SUBCASE("The radio button") {
+        auto radio{jwezel::ui::RadioButton(w1, Rectangle{0, 10, 14, 11}, Text{"Choice"})};
+        CHECK_EQ(cell(1, 11).attributes.fg, jwezel::RgbCyan); // radio
+        click(1, 11); // display position: content (0, 10)
+        CHECK_EQ(w1.focus(), &radio);
+        CHECK_EQ(cell(1, 11).attributes.fg, jwezel::RgbGreen); // radio.focus
         send("\x1b[<0;2;12M"); // press: active
         CHECK_EQ(cell(1, 11).attributes.bg, jwezel::RgbRed);
         send("\x1b[<0;2;12m"); // release

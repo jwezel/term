@@ -24,3 +24,4 @@ one when the decision changes; the conceptual chapters describe the resulting de
 - \subpage adr_root_container_detachment
 - \subpage adr_display_update_batching
 - \subpage adr_deferred_display_presentation
+- \subpage adr_button_groups

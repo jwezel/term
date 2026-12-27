@@ -72,6 +72,13 @@ emit `ToggleEvent` with the new `checked()` state and trigger the widget's actio
 change the field programmatically without emitting an event. Its glyphs come from `UiStyle::checkbox` and its state
 colors from `checkboxRoles`.
 
+`RadioButton` shares the caption and input contract of `Checkbox`, with its own `( )`/`(•)` glyphs, but selecting it
+never unselects it. A `ButtonGroup` is a non-owning, non-visual coordinator that makes a set of radio buttons mutually
+exclusive and one Tab stop: Tab enters the group and leaves it as a whole, arrow keys move focus and selection with
+wrapping while skipping members that cannot take focus, and Space/Enter/click selects the focused button. Programmatic
+`select()`/`checked()` remain silent; user selection emits `ToggleEvent{false}` on the previous button and
+`ToggleEvent{true}` on the new one, and only the new button triggers its actions.
+
 An `Action` is an operation with optional keyboard shortcuts. It may be hosted by a window or widget and may also be
 triggered by a visible control, so keyboard and mouse operation can share one behavior. Its lifetime remains the
 application's responsibility.

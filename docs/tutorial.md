@@ -74,6 +74,21 @@ active.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &event) {
 });
 ```
 
+Radio buttons use the same caption and input contract, with a `ButtonGroup` coordinating exclusivity and one Tab
+stop. The application still owns the buttons and can place them in any layout box:
+
+```cpp
+#include <ui/button_group.hh>
+#include <ui/radio_button.hh>
+
+jwezel::ui::ButtonGroup contact{};
+jwezel::ui::RadioButton byEmail{window, jwezel::Text{"Email"}};
+jwezel::ui::RadioButton byPhone{window, jwezel::Text{"Phone"}};
+contact.add(byEmail);
+contact.add(byPhone);
+contact.select(byEmail);
+```
+
 Use an `Action` when an operation should have both a visible control and a keyboard shortcut. Add the same action to
 the button and its window, or use a window action for default Enter / Escape behavior. An action is a value that must
 outlive every host to which it is registered.

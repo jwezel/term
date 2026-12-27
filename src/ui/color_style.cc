@@ -13,10 +13,10 @@ constexpr CharAttributes NoAttributes{};
 //
 // The tint is mixed into the background that is there, so it lightens the widget of a window with colors, and is a
 // plain gray on the background of the terminal, on which any default text is readable. A pressed button or checkbox
-// and an open drop down are the focused widget, so they have it as well.
+// or radio button and an open drop down are the focused widget, so they have it as well.
 constexpr CharAttributes focusTint{RgbNone, RgbGray5, {}, AttributeMode::mix};
 
-constexpr ColorRoles<30> defaultRoles{
+constexpr ColorRoles<33> defaultRoles{
   {"frame", CharAttributes{}},
   {"frame.active", CharAttributes{}},
   {"frame.inactive", CharAttributes{}},
@@ -30,6 +30,9 @@ constexpr ColorRoles<30> defaultRoles{
   {"checkbox", CharAttributes{}},
   {"checkbox.focus", focusTint},
   {"checkbox.active", focusTint},
+  {"radio", CharAttributes{}},
+  {"radio.focus", focusTint},
+  {"radio.active", focusTint},
   {"input", CharAttributes{}},
   {"input.focus", focusTint},
   {"dropdown", CharAttributes{}},

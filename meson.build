@@ -24,6 +24,7 @@ sources = [
   'src/ui/action.cc',
   'src/ui/box.cc',
   'src/ui/button.cc',
+  'src/ui/button_group.cc',
   'src/ui/checkbox.cc',
   'src/ui/color_style.cc',
   'src/ui/container.cc',
@@ -38,10 +39,12 @@ sources = [
   'src/ui/menu_bar.cc',
   'src/ui/popup_choice.cc',
   'src/ui/popup_window.cc',
+  'src/ui/radio_button.cc',
   'src/ui/root.cc',
   'src/ui/scroll_bar.cc',
   'src/ui/text_buffer.cc',
   'src/ui/text_input.cc',
+  'src/ui/toggle_button.cc',
   'src/ui/ui.cc',
   'src/ui/ui_style.cc',
   'src/ui/widget.cc',
@@ -62,6 +65,7 @@ headers = [
   'src/ui/action.hh',
   'src/ui/box.hh',
   'src/ui/button.hh',
+  'src/ui/button_group.hh',
   'src/ui/checkbox.hh',
   'src/ui/color_style.hh',
   'src/ui/container.hh',
@@ -83,6 +87,7 @@ headers = [
   'src/ui/menu_bar.hh',
   'src/ui/popup_choice.hh',
   'src/ui/popup_window.hh',
+  'src/ui/radio_button.hh',
   'src/ui/root.hh',
   'src/ui/scroll_bar.hh',
   'src/ui/selection.hh',
@@ -90,6 +95,7 @@ headers = [
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
   'src/ui/text_input.hh',
+  'src/ui/toggle_button.hh',
   'src/ui/ui.hh',
   'src/ui/ui_event.hh',
   'src/ui/ui_style.hh',
@@ -210,6 +216,7 @@ if doxygen.found()
     'docs/ads/0018-root-container-detachment.md',
     'docs/ads/0019-display-update-batching.md',
     'docs/ads/0020-deferred-display-presentation.md',
+    'docs/ads/0021-button-groups.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -256,6 +263,7 @@ if doxygen.found()
     'docs/ads/0018-root-container-detachment.md',
     'docs/ads/0019-display-update-batching.md',
     'docs/ads/0020-deferred-display-presentation.md',
+    'docs/ads/0021-button-groups.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

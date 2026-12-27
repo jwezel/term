@@ -242,6 +242,10 @@ TEST_CASE("UI style") {
     CHECK_EQ(style.popup.left, " ");
     CHECK_EQ(style.popup.right, " ");
     CHECK_EQ(style.decoration, nullptr); // the default decoration
+    CHECK_EQ(style.checkbox.unchecked, "[ ]");
+    CHECK_EQ(style.checkbox.checked, "[✓]");
+    CHECK_EQ(style.radioButton.unchecked, "( )");
+    CHECK_EQ(style.radioButton.checked, "(•)");
   }
   SUBCASE("A style is a constant value") {
     constexpr UiStyle style{
@@ -257,7 +261,7 @@ TEST_CASE("UI style") {
   }
   SUBCASE("The default colors do not say anything, except what is needed to see anything") {
     const auto &colors{defaultColorStyle()};
-    for (const auto *role: {"label", "button", "checkbox", "input", "dropdown", "popup"}) {
+    for (const auto *role: {"label", "button", "checkbox", "radio", "input", "dropdown", "popup"}) {
       INFO("Role: ", role);
       CHECK_NE(colors.find(role), nullptr);
       CHECK_EQ(colors[role], CharAttributes{});
@@ -272,6 +276,8 @@ TEST_CASE("UI style") {
       "button.active",
       "checkbox.focus",
       "checkbox.active",
+      "radio.focus",
+      "radio.active",
       "dropdown.focus",
       "dropdown.active"
     }) {
