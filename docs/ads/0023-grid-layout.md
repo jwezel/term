@@ -15,7 +15,7 @@ Add `jwezel::ui::Grid` as an optional `Container` subclass with a `GridLayout` p
 `columns` count (at least one), per-column and per-row weights (missing entries default to 1), independent
 `columnSpacing` and `rowSpacing`, `padding`, and an `order` mode. `GridOrder::rowMajor` (the default) fills rows left
 to right and may leave the final row incomplete; `GridOrder::columnMajor` fills columns top to bottom and may leave
-the final column incomplete. In both orders the row count is `ceil(childCount / columns)`. Every child fills its
+the final column incomplete or empty. In both orders the row count is `ceil(childCount / columns)`. Every child fills its
 cell; applications can align content inside a cell with widget alignment or a nested `Box`. `Grid::preferredSize()`
 reports the sum of per-column maximum child preferred widths and per-row maximum child preferred heights, plus
 spacing and padding. Weighted length distribution is shared with `Box` through `weightedLengths()` so both layouts
@@ -34,4 +34,5 @@ Explicit cell placement, spans, fit-sized tracks, and per-cell alignment are not
 - Future spans or explicit placement require extending `GridLayout` and `Grid` placement bookkeeping without changing
   the fixed-columns default or the `GridOrder` default.
 - Column-major order changes only child-to-cell mapping; track geometry and preferred-size calculation stay aligned
-  because both use the same cell-mapping helper.
+  because both use the same cell-mapping helper. All configured columns remain tracks in the geometry: a final
+  column that ends up empty still takes its weighted width and its column spacing.

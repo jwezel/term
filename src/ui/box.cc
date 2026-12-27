@@ -3,7 +3,6 @@
 #include "surface_host.hh"
 
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 namespace jwezel::ui {

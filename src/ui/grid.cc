@@ -111,7 +111,7 @@ void Grid::layout() {
     toDim(content.height() - static_cast<Dim>(layout_.rowSpacing) * (rows - 1))
   };
   if (availableWidth <= 0 or availableHeight <= 0) {
-    return;
+    return; // like Box, no room leaves existing child areas untouched
   }
   const auto widths{weightedLengths(layout_.columnWeights, layout_.columns, availableWidth)};
   const auto heights{weightedLengths(layout_.rowWeights, rows, availableHeight)};
@@ -145,7 +145,7 @@ void Grid::layout() {
 auto Grid::preferredSize() -> Vector {
   const auto count{static_cast<Dim>(ordered_.size())};
   const auto rows{rowCount()};
-  if (count == 0 or layout_.columns < 1) {
+  if (count == 0) {
     const auto padding{toDim(2 * static_cast<Dim>(layout_.padding))};
     return Vector{padding, padding};
   }

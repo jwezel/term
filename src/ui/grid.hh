@@ -13,7 +13,7 @@ struct SurfaceHost;
 /// Child placement order for a `Grid`
 enum class GridOrder: u1 {
   rowMajor,   ///< Fill left to right across each row; the final row may be incomplete
-  columnMajor ///< Fill top to bottom down each column; the final column may be incomplete
+  columnMajor ///< Fill top to bottom down each column; the final column may be incomplete or empty
 };
 
 ///
@@ -40,7 +40,8 @@ struct GridLayout {
 /// A Grid never hosts widgets or provides a Surface/root context: widgets are constructed with their SurfaceHost and
 /// added with `add()`. Children are placed in insertion order according to `GridLayout::order`: row-major fills rows
 /// left to right and leaves the last row incomplete; column-major fills columns top to bottom and leaves the last
-/// column incomplete. Columns share the content width and rows share the content height according to their weights.
+/// column incomplete or, when the row count leaves no child for it, empty. Columns share the content width and rows
+/// share the content height according to their weights.
 /// Cells fill the full column width and row height. All widgets and nested layouts added to a root-level grid must be
 /// attached to the same SurfaceHost; a grid assigns areas in that host's coordinate space and does not translate
 /// between hosts.

@@ -19,7 +19,7 @@ also manages itself with the mouse: its title bar drags it, and its left, right,
 (the UI host); widgets are elements on the terminal window's own content surface, offset by the content origin that
 the `ui::Window`'s decoration insets define. A `Root` is a `SurfaceHost`, not a `Container`: widgets attach directly to
 its Surface and reach the root through the host. The `ui::Window` draws its frame into the terminal window's own text;
-widgets sit above the frame on the same surface. Optional layout containers (`Box`) compute geometry only; they never
+widgets sit above the frame on the same surface. Optional layout containers (`Box`, `Grid`) compute geometry only; they never
 host surfaces, provide root context, or participate in widget lifetime. The `ui::Window` translates the terminal
 window's focus, geometry, and input events for the widgets attached to its host Surface.
 

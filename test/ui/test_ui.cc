@@ -5,8 +5,8 @@
 #include "ui/color_style.hh"
 #include "ui/decoration.hh"
 #include "ui/frame.hh"
-#include "ui/group_box.hh"
 #include "ui/grid.hh"
+#include "ui/group_box.hh"
 #include "ui/drop_down.hh"
 #include "ui/horizontal_box.hh"
 #include "ui/label.hh"
@@ -394,6 +394,28 @@ TEST_CASE("UI Window") {
       grid.add(shortLabel);
       // Column-major: column 0 has VeryLong (8) and World (5); column 1 has A (1); preferred width is 8 + 1 = 9.
       CHECK_EQ(grid.preferredSize(), (Vector{9, 2}));
+    }
+
+    SUBCASE("Grid column-major can leave the final column empty") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 8},
+          jwezel::ui::GridLayout{.columns = 3, .order = jwezel::ui::GridOrder::columnMajor}
+        )
+      };
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w5{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      grid.add(w5);
+      // 4 children, 3 columns: 2 rows; columns 0 and 1 are full, column 2 is empty
+      CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 6, 4}));
+      CHECK_EQ(w3.bounds(), (Rectangle{0, 4, 6, 8}));
+      CHECK_EQ(w4.bounds(), (Rectangle{6, 0, 12, 4}));
+      CHECK_EQ(w5.bounds(), (Rectangle{6, 4, 12, 8}));
     }
 
     SUBCASE("Grid weights") {
@@ -4561,6 +4583,62 @@ TEST_CASE("UI Window") {
     box.layout();
     box.layout();
     CHECK_EQ(child.moves, movesAfterAdd);
+  }
+
+  SUBCASE("Grid root-level follows host geometry and detaches") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{2, 1, 22, 13}, Text{"T"})};
+    {
+      auto grid{jwezel::ui::Grid(w1, jwezel::RectangleDefault, jwezel::ui::GridLayout{.columns = 2})};
+      auto child{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(child);
+      CHECK_EQ(grid.bounds(), w1.content());
+      CHECK_EQ(child.bounds(), (Rectangle{0, 0, 9, 10}));
+      w1.move(Rectangle{2, 1, 32, 16});
+      CHECK_EQ(grid.bounds(), w1.content());
+      CHECK_EQ(child.bounds(), (Rectangle{0, 0, 14, 13}));
+    }
+    w1.move(Rectangle{2, 1, 12, 8});
+    CHECK_EQ(w1.content(), (Rectangle{0, 0, 8, 5}));
+  }
+
+  SUBCASE("Grid nested and adopted layouts keep parent-managed areas") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"})};
+    auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 10, 4})};
+    auto nested{jwezel::ui::Grid(box, jwezel::RectangleDefault, jwezel::ui::GridLayout{.columns = 2})};
+    auto nestedLeft{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+    auto nestedRight{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+    nested.add(nestedLeft);
+    nested.add(nestedRight);
+    CHECK_EQ(nested.bounds(), (Rectangle{0, 0, 10, 4}));
+    CHECK_EQ(nestedLeft.bounds(), (Rectangle{0, 0, 5, 4}));
+    CHECK_EQ(nestedRight.bounds(), (Rectangle{5, 0, 10, 4}));
+
+    auto adoptedBox{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 10, 4})};
+    auto adopted{jwezel::ui::Grid(w1, jwezel::RectangleDefault, jwezel::ui::GridLayout{.columns = 2})};
+    adoptedBox.add(adopted);
+    auto adoptedChild{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+    adopted.add(adoptedChild);
+    CHECK_EQ(adopted.bounds(), (Rectangle{0, 0, 10, 4}));
+    CHECK_EQ(adoptedChild.bounds(), (Rectangle{0, 0, 5, 4}));
+    w1.root()->layout(); // host geometry notification must not reset the adopted grid
+    CHECK_EQ(adopted.bounds(), (Rectangle{0, 0, 10, 4}));
+    CHECK_EQ(adoptedChild.bounds(), (Rectangle{0, 0, 5, 4}));
+  }
+
+  SUBCASE("Grid layout changes propagate to a parent box") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"})};
+    auto parent{
+      jwezel::ui::VerticalBox(
+        w1, Rectangle{0, 0, 18, 10},
+        jwezel::ui::BoxLayout{.weights = {}, .sizes = {jwezel::ui::LayoutSize::fit}, .alignments = {}}
+      )
+    };
+    auto grid{jwezel::ui::Grid(parent, jwezel::RectangleDefault, jwezel::ui::GridLayout{.columns = 1})};
+    auto label{jwezel::ui::Label(w1, Text{"A"})};
+    grid.add(label);
+    label.content(Text{"A\nB"});
+    CHECK_EQ(grid.bounds(), (Rectangle{0, 0, 18, 2}));
+    CHECK_EQ(label.bounds(), (Rectangle{0, 0, 18, 2}));
   }
 
   SUBCASE("Posted work presents updates at the end of its turn") {

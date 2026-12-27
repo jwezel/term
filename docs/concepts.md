@@ -34,7 +34,8 @@ when content changes the preferred size.
 
 A `Grid` is another optional layout helper that arranges children in a fixed number of columns with weighted columns
 and rows, independent column/row spacing, and padding. `GridLayout::order` selects row-major default filling
-(left-to-right across rows) or column-major filling (top-to-bottom down columns); the row count is always
+(left-to-right across rows) or column-major filling (top-to-bottom down columns, possibly leaving the final column
+empty); the row count is always
 `ceil(childCount / columns)`. Every child fills its cell; use widget alignment or a nested box inside a cell when
 content should be smaller. `Grid::preferredSize()` takes the maximum child preferred size per column and row, plus
 spacing and padding. Like `Box`, a grid never hosts widgets or owns children; children are created with the host,
