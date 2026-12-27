@@ -27,7 +27,6 @@
 #include <ui/checkbox.hh>
 #include <ui/color_style.hh>
 #include <ui/drop_down.hh>
-#include <ui/group_box.hh>
 #include <ui/horizontal_box.hh>
 #include <ui/label.hh>
 #include <ui/line_edit.hh>
@@ -97,7 +96,6 @@ using
   jwezel::ui::ColorStyle,
   jwezel::ui::DropDown,
   jwezel::ui::FocusPolicy,
-  jwezel::ui::GroupBox,
   jwezel::ui::HorizontalBox,
   jwezel::ui::LayoutSize,
   jwezel::ui::Label,
@@ -312,8 +310,8 @@ struct FieldColumn {
 
 /// Two field columns arranged side by side.
 ///
-/// The row is a root-level layout until `GroupBox::add` adopts it as a child; this lets the group box own the content
-/// layout without the field pair knowing about the group box.
+/// The row is a root-level layout until a dialog page or group box adopts it as a child; this lets the owner own the
+/// content layout without the field pair knowing about the owner.
 struct FieldPair {
   FieldPair(SurfaceHost &host, size_t rows):
   layout{
@@ -409,10 +407,11 @@ struct NotesField {
 };
 
 ///
-/// A detailed person and address form. It uses the same ordinary widgets as the rest of the demo: line edits for
-/// free-form values, drop-downs for choices, and a small multi-line notes field.
+/// A detailed person and address form split into Personal, Contact, Address, and Notes tabs. It uses the same
+/// ordinary widgets as the rest of the demo; the footer actions stay outside the tabs.
 ///
-/// The dialog owns its window and widgets as plain members; they are destroyed in reverse order, widgets first.
+/// The dialog owns its window and widgets as plain members; they are destroyed in reverse order, widgets and page
+/// layouts before the TabView that owns the page ViewPorts.
 /// The result is reported to `done`, which must not destroy the dialog right away: the dialog is in the middle of
 /// handling an event then. The owner destroys it when it is back in its loop.
 struct Dialog {
@@ -431,49 +430,57 @@ struct Dialog {
     window_, RectangleDefault,
     BoxLayout{
       .weights = {},
-      .sizes = {
-        LayoutSize::fit,      // personal group
-        LayoutSize::fit,      // traits
-        LayoutSize::fit,      // importance
-        LayoutSize::fit,      // contact group
-        LayoutSize::fit,      // address group
-        LayoutSize::stretch,  // notes
-        LayoutSize::fit,      // footer
-      },
+      .sizes = {LayoutSize::stretch, LayoutSize::fit},
       .alignments = {},
+      .spacing = 0,
       .padding = 0,
     }
   },
-  personalGroup_{window_, Text{"Personal"}},
-  personal_{window_, 3},
+  tabs_{window_},
+  personPage_{&tabs_.add(Text{"Personal"})},
+  contactPage_{&tabs_.add(Text{"Contact"})},
+  addressPage_{&tabs_.add(Text{"Address"})},
+  notesPage_{&tabs_.add(Text{"Notes"})},
+  personLayout_{
+    *personPage_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
+      .alignments = {},
+      .spacing = 1,
+      .padding = 0,
+    }
+  },
+  personal_{*personPage_, 3},
   title_{
-    window_, personal_.left.labels, personal_.left.editors, "Title",
+    *personPage_, personal_.left.labels, personal_.left.editors, "Title",
     {Text{"Select"}, Text{"Mx."}, Text{"Ms."}, Text{"Mr."}, Text{"Dr."}, Text{"Prof."}}
   },
-  firstName_{window_, personal_.right.labels, personal_.right.editors, "First name"},
-  middleName_{window_, personal_.left.labels, personal_.left.editors, "Middle"},
-  lastName_{window_, personal_.right.labels, personal_.right.editors, "Last name"},
-  birthDate_{window_, personal_.left.labels, personal_.left.editors, "Birth date"},
-  gender_{window_, personal_.right.labels, personal_.right.editors, "Gender", {
+  firstName_{*personPage_, personal_.right.labels, personal_.right.editors, "First name"},
+  middleName_{*personPage_, personal_.left.labels, personal_.left.editors, "Middle"},
+  lastName_{*personPage_, personal_.right.labels, personal_.right.editors, "Last name"},
+  birthDate_{*personPage_, personal_.left.labels, personal_.left.editors, "Birth date"},
+  gender_{*personPage_, personal_.right.labels, personal_.right.editors, "Gender", {
     Text{"Select"}, Text{"Woman"}, Text{"Man"}, Text{"Non-binary"}, Text{"Self-describe"}, Text{"Prefer not to say"},
   }},
   traitsRow_{
-    body_, RectangleDefault,
+    *personPage_, RectangleDefault,
     BoxLayout{
       .weights = {},
       .sizes = {LayoutSize::fit, LayoutSize::stretch},
       .alignments = {jwezel::ui::LayoutAlign::center, jwezel::ui::LayoutAlign::stretch},
       .spacing = 1,
+      .padding = 0,
     }
   },
-  traitsLabel_{window_, Text{"Traits"}},
+  traitsLabel_{*personPage_, Text{"Traits"}},
   traits_{
-    window_,
+    *personPage_,
     {Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}},
     {Text{"Kind"}}
   },
   importanceRow_{
-    body_, RectangleDefault,
+    *personPage_, RectangleDefault,
     BoxLayout{
       .weights = {},
       .sizes = {
@@ -485,30 +492,49 @@ struct Dialog {
       },
       .alignments = {},
       .spacing = 1,
+      .padding = 0,
     }
   },
-  importanceLabel_{window_, Text{"Importance:"}},
-  importanceUnimportant_{window_, Text{"Unimportant"}, false},
-  importanceAverage_{window_, Text{"Average"}, true},
-  importanceImportant_{window_, Text{"Important"}, false},
+  importanceLabel_{*personPage_, Text{"Importance:"}},
+  importanceUnimportant_{*personPage_, Text{"Unimportant"}, false},
+  importanceAverage_{*personPage_, Text{"Average"}, true},
+  importanceImportant_{*personPage_, Text{"Important"}, false},
   importanceGroup_{},
-  active_{window_, Text{"Active"}, true},
-  contactGroup_{window_, Text{"Contact"}},
-  contact_{window_, 3},
-  email_{window_, contact_.left.labels, contact_.left.editors, "Email"},
-  phone_{window_, contact_.right.labels, contact_.right.editors, "Phone"},
-  mobile_{window_, contact_.left.labels, contact_.left.editors, "Mobile"},
-  website_{window_, contact_.right.labels, contact_.right.editors, "Website"},
-  organization_{window_, contact_.left.labels, contact_.left.editors, "Company"},
-  jobTitle_{window_, contact_.right.labels, contact_.right.editors, "Job title"},
-  addressGroup_{window_, Text{"Address"}},
-  address_{window_, 3},
-  addressLine1_{window_, address_.left.labels, address_.left.editors, "Street"},
-  addressLine2_{window_, address_.right.labels, address_.right.editors, "Apt / unit"},
-  city_{window_, address_.left.labels, address_.left.editors, "City"},
-  region_{window_, address_.right.labels, address_.right.editors, "Region"},
-  postalCode_{window_, address_.left.labels, address_.left.editors, "Post code"},
-  country_{window_, address_.right.labels, address_.right.editors, "Country", {
+  active_{*personPage_, Text{"Active"}, true},
+  contactLayout_{
+    *contactPage_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::fit},
+      .alignments = {},
+      .spacing = 0,
+      .padding = 0,
+    }
+  },
+  contact_{*contactPage_, 3},
+  email_{*contactPage_, contact_.left.labels, contact_.left.editors, "Email"},
+  phone_{*contactPage_, contact_.right.labels, contact_.right.editors, "Phone"},
+  mobile_{*contactPage_, contact_.left.labels, contact_.left.editors, "Mobile"},
+  website_{*contactPage_, contact_.right.labels, contact_.right.editors, "Website"},
+  organization_{*contactPage_, contact_.left.labels, contact_.left.editors, "Company"},
+  jobTitle_{*contactPage_, contact_.right.labels, contact_.right.editors, "Job title"},
+  addressLayout_{
+    *addressPage_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::fit},
+      .alignments = {},
+      .spacing = 0,
+      .padding = 0,
+    }
+  },
+  address_{*addressPage_, 3},
+  addressLine1_{*addressPage_, address_.left.labels, address_.left.editors, "Street"},
+  addressLine2_{*addressPage_, address_.right.labels, address_.right.editors, "Apt / unit"},
+  city_{*addressPage_, address_.left.labels, address_.left.editors, "City"},
+  region_{*addressPage_, address_.right.labels, address_.right.editors, "Region"},
+  postalCode_{*addressPage_, address_.left.labels, address_.left.editors, "Post code"},
+  country_{*addressPage_, address_.right.labels, address_.right.editors, "Country", {
     Text{"United States"},
     Text{"Canada"},
     Text{"United Kingdom"},
@@ -520,15 +546,26 @@ struct Dialog {
     Text{"Japan"},
     Text{"Other"},
   }},
-  notes_{body_, 1, true},
-  notesField_{window_, notes_.labels, notes_.editors},
+  notesLayout_{
+    *notesPage_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::stretch},
+      .alignments = {},
+      .spacing = 0,
+      .padding = 0,
+    }
+  },
+  notes_{notesLayout_, 1, true},
+  notesField_{*notesPage_, notes_.labels, notes_.editors},
   footer_{
-    body_, RectangleDefault,
+    window_, RectangleDefault,
     BoxLayout{
       .weights = {},
       .sizes = {LayoutSize::stretch, LayoutSize::fit, LayoutSize::fit},
       .alignments = {},
       .spacing = 1,
+      .padding = 0,
     }
   },
   hint_{window_, Text{"Tab moves  ·  Ctrl-click marks preferred  ·  Esc cancels", RgbGray4}},
@@ -538,9 +575,6 @@ struct Dialog {
   reject_{[done] {done(false, {});}, {Key::Escape, '\x03'}}
   // Ctrl-C comes as a key as well, the terminal is in raw mode
   {
-    personalGroup_.add(personal_.layout);
-    contactGroup_.add(contact_.layout);
-    addressGroup_.add(address_.layout);
     traitsRow_.add(traitsLabel_);
     traitsRow_.add(traits_);
     importanceRow_.add(importanceLabel_);
@@ -554,28 +588,22 @@ struct Dialog {
     footer_.add(hint_);
     footer_.add(ok_);
     footer_.add(cancel_);
-    body_.remove(personal_.layout);
-    body_.remove(traitsRow_);
-    body_.remove(importanceRow_);
-    body_.remove(contact_.layout);
-    body_.remove(address_.layout);
-    body_.remove(notes_.layout);
-    body_.remove(footer_);
-    body_.add(personalGroup_);
-    body_.add(traitsRow_);
-    body_.add(importanceRow_);
-    body_.add(contactGroup_);
-    body_.add(addressGroup_);
-    body_.add(notes_.layout);
+    body_.add(tabs_);
     body_.add(footer_);
+    personLayout_.add(personal_.layout);
+    personLayout_.add(traitsRow_);
+    personLayout_.add(importanceRow_);
+    contactLayout_.add(contact_.layout);
+    addressLayout_.add(address_.layout);
     traitsLabel_.verticalAlignment(ContentAlignment::center);
     // Enter and Escape are actions of the whole window. Line edits leave Enter for the default action; the notes
-    // field consumes it as a newline. The buttons trigger the same actions. Tab follows creation order, which is
-    // the visual order of the dialog.
+    // field consumes it as a newline. The buttons trigger the same actions. The initial focus is the same as before:
+    // the Title field of the first (Personal) page.
     window_.add(accept_);
     window_.add(reject_);
     ok_.add(accept_);
     cancel_.add(reject_);
+    window_.focus(&title_.input);
   }
 
   Dialog(const Dialog &) = delete;
@@ -631,7 +659,12 @@ struct Dialog {
 
   Window window_;
   VerticalBox body_;
-  GroupBox personalGroup_;
+  TabView tabs_;
+  jwezel::ui::ViewPort *personPage_; // weak references to the TabView-owned page hosts
+  jwezel::ui::ViewPort *contactPage_;
+  jwezel::ui::ViewPort *addressPage_;
+  jwezel::ui::ViewPort *notesPage_;
+  VerticalBox personLayout_;
   FieldPair personal_;
   ChoiceField title_;
   TextField firstName_;
@@ -649,7 +682,7 @@ struct Dialog {
   RadioButton importanceImportant_;
   ButtonGroup importanceGroup_;
   Checkbox active_; // declared in visual/tab order, right after the importance radio group
-  GroupBox contactGroup_;
+  VerticalBox contactLayout_;
   FieldPair contact_;
   TextField email_;
   TextField phone_;
@@ -657,7 +690,7 @@ struct Dialog {
   TextField website_;
   TextField organization_;
   TextField jobTitle_;
-  GroupBox addressGroup_;
+  VerticalBox addressLayout_;
   FieldPair address_;
   TextField addressLine1_;
   TextField addressLine2_;
@@ -665,6 +698,7 @@ struct Dialog {
   TextField region_;
   TextField postalCode_;
   ChoiceField country_;
+  VerticalBox notesLayout_;
   FieldColumn notes_;
   NotesField notesField_;
   HorizontalBox footer_;
