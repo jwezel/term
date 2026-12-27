@@ -35,6 +35,7 @@
 #include <ui/menu.hh>
 #include <ui/menu_bar.hh>
 #include <ui/radio_button.hh>
+#include <ui/tab_view.hh>
 #include <ui/text_area.hh>
 #include <ui/ui.hh>
 #include <ui/vertical_box.hh>
@@ -107,10 +108,12 @@ using
   jwezel::ui::MenuItem,
   jwezel::ui::RadioButton,
   jwezel::ui::SurfaceHost,
+  jwezel::ui::TabView,
   jwezel::ui::TextArea,
   jwezel::ui::Ui,
   jwezel::ui::UiStyle,
   jwezel::ui::VerticalBox,
+  jwezel::ui::ViewPort,
   jwezel::ui::Window;
 
 namespace {
@@ -153,7 +156,7 @@ constexpr ColorStyle mainColors{mainRoles};
 
 // Light dialog; it only has to name what is different from the main window, but it is a different table
 constexpr Rgb pale{0.88, 0.93, 1.0};
-constexpr ColorRoles<23> dialogRoles{
+constexpr ColorRoles<26> dialogRoles{
   {"frame", CharAttributes{RgbBlue5}},
   {"frame.inactive", CharAttributes{RgbGray4}},
   {"title", CharAttributes{RgbBlack, RgbNone, bold}},
@@ -177,6 +180,9 @@ constexpr ColorRoles<23> dialogRoles{
   {"list.current", CharAttributes{RgbWhite, RgbBlue7, bold}},
   {"list.current.selected", CharAttributes{RgbBlack, RgbYellow, bold}},
   {"list.disabled", CharAttributes{RgbGray4}},
+  {"tab", CharAttributes{RgbWhite, RgbBlue5}},
+  {"tab.focus", CharAttributes{RgbWhite, RgbBlue7}},
+  {"tab.active", CharAttributes{RgbWhite, RgbBlue6}},
 };
 constexpr ColorStyle dialogColors{dialogRoles};
 
