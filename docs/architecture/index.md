@@ -60,5 +60,16 @@ Widgets render `Text` and `Char` cells onto the terminal window's content surfac
 below them. Widget areas are offset from content coordinates by the decoration insets, so a widget at content position
 (0, 0) sits just inside the frame. Layout and geometry changes mark the affected regions; the display update mechanism
 writes only the necessary terminal changes. Scrollbars are painted by their widget or container into its own canvas
-when the content exceeds the viewport; the standalone `ScrollBar` is a regular widget in the same picture. This keeps
+when the content exceeds the viewport; the standalone `ScrollBar` is a regular widget in the same picture. A
+`ViewPort` hosts widgets on an offscreen ElementDevice content surface and keeps a content-coordinate text buffer;
+its owner crops that buffer and paints only what is current, as `TabView` does for its selected page. This keeps
 rendering, terminal control, and application behavior in separate layers.
+
+## Focus path
+
+Widgets attach to a `SurfaceHost` and become root widget entries; `Root` walks widget entries and the
+`FocusScope`s attached to them in order. A scope owns a local weak widget order (for example a ViewPort's attached
+widgets) and is entered at its first or last member, traversed with next/previous, and left at its boundary before the
+root continues; scopes attached to widgets inside another scope nest recursively. `TabView` attaches its scope to
+its tab-bar widget, so Tab visits the bar, the selected page's widgets, then the next window widget, while Shift-Tab
+reverses the sequence. FocusGroup remains a one-stop group inside a widget or scope order.

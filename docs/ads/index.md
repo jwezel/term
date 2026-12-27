@@ -27,3 +27,5 @@ one when the decision changes; the conceptual chapters describe the resulting de
 - \subpage adr_button_groups
 - \subpage adr_group_box
 - \subpage adr_grid_layout
+- \subpage adr_view_port
+- \subpage adr_tab_view

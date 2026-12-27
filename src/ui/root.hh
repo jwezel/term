@@ -16,6 +16,8 @@
 
 namespace jwezel::ui {
 
+struct FocusGroup;
+struct FocusScope;
 struct Widget;
 
 ///
@@ -105,6 +107,7 @@ struct Root: SurfaceHost, InputHandler, ActionHost {
   [[nodiscard]] auto contentArea() const -> Rectangle override {return content();}
 
   [[nodiscard]] auto displayPosition(const Vector &surfacePosition) const -> Vector override;
+  [[nodiscard]] auto displayArea() const -> Rectangle override;
 
   ///
   /// Get the device the elements of this root are drawn into
@@ -207,6 +210,26 @@ struct Root: SurfaceHost, InputHandler, ActionHost {
   /// Add a widget to the order of the focus, after all others; called when a widget is created
   void enroll(Widget &widget);
 
+  /// Whether a widget is currently in the root widget order
+  [[nodiscard]] auto enrolled(const Widget &widget) const -> bool;
+
+  /// Insert a focus scope after an owning widget in the root focus order
+  ///
+  /// The owner may be a root widget or a widget in another registered scope (for example a widget on a TabView
+  /// page or in a ViewPort). The scope is traversed immediately after its owner, like a subroutine, and scopes
+  /// attached to widgets inside it compose recursively. The scope is a weak reference; it must be removed with
+  /// `removeFocusScope()` before it is destroyed.
+  ///
+  /// @param      scope  The focus scope
+  /// @param      owner  The widget after which the scope is inserted; it must be in the root focus order
+  /// @throws     std::invalid_argument if the owner is not in the root focus order
+  void addFocusScope(FocusScope &scope, Widget &owner);
+
+  /// Remove a focus scope and any scopes nested inside it from the root focus order
+  ///
+  /// @param      scope  The focus scope
+  void removeFocusScope(FocusScope &scope);
+
   ///
   /// Tell the terminal where the caret of the focused widget is (or hide it)
   void updateCaret();
@@ -236,11 +259,48 @@ struct Root: SurfaceHost, InputHandler, ActionHost {
   void handleGeometry(const Rectangle &previous) override;
 
   private:
+  struct FocusEntry {
+    Widget *widget{};
+  };
+
+  struct ScopeAttachment {
+    FocusScope *scope{};
+    Widget *owner{};
+    FocusScope *parent{}; // registered scope that contains owner, nullptr for a root widget
+  };
+
+  struct FocusStop {
+    Widget *forward{};
+    Widget *backward{};
+    const FocusGroup *group{};
+    bool candidate{true};
+  };
+
+  void rebuildChain();
+
   void step(int direction);
+
+  [[nodiscard]] auto flatFocusStops() -> std::vector<FocusStop>;
+
+  void expandTopLevel(std::vector<FocusStop> &stops);
+
+  void expandScope(FocusScope &scope, std::vector<FocusStop> &stops);
+
+  void expandAttachments(Widget &owner, std::vector<FocusStop> &stops);
+
+  [[nodiscard]] auto reachable(const Widget &widget) -> bool;
+
+  [[nodiscard]] auto scopeContainsDeep(const FocusScope &scope, const Widget *widget) const -> bool;
+
+  [[nodiscard]] auto scopeActiveDeep(const FocusScope &scope, const Widget *widget) const -> bool;
+
+  void eraseScopeScopes(const std::vector<FocusScope *> &scopes);
 
   auto handleKey(const Event &event) -> bool;
 
-  std::vector<Widget *> chain_; // weak references, in order of the focus
+  std::vector<FocusEntry> entries_; // weak references to root widget entries, in the order of the top-level focus
+  std::vector<ScopeAttachment> scopeAttachments_; // registered focus scopes attached after their owners
+  std::vector<Widget *> chain_;     // widget-only view of entries_, for the existing tabChain() API
   jwezel::Window &host_;
   const ColorStyle *colors_;  // weak reference, nullptr for the default
   const UiStyle *style_;      // weak reference, nullptr for the default

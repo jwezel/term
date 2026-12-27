@@ -2,6 +2,7 @@
 
 #include "action.hh"
 #include "color_style.hh"
+#include "expose_event.hh"
 #include "surface_host.hh"
 #include "ui/element.hh"
 #include "ui_style.hh"
@@ -71,6 +72,15 @@ struct Widget: TextElement, ui::Element, ActionHost
   /// Get the host Surface and context of the widget
   [[nodiscard]] auto surfaceHost() -> SurfaceHost &;
 
+  /// Get the host Surface and context of the widget (const)
+  [[nodiscard]] auto surfaceHost() const -> const SurfaceHost &;
+
+  /// Tell the widget it was exposed (emit ExposeEvent to registered handlers)
+  void expose();
+
+  /// Register a handler for ExposeEvent
+  auto onExpose(const Handler &handler) -> int {return on<ExposeEvent>(handler);}
+
   void move(const Rectangle &area) override;
 
   /// Get or set horizontal content alignment (left, center, or right).
@@ -127,7 +137,7 @@ struct Widget: TextElement, ui::Element, ActionHost
 
   ///
   /// Draw the widget again, because the colors or the style have changed
-  void restyle() {render();}
+  virtual void restyle() {render();}
 
   ///
   /// Whether the widget gets the keyboard input: it is the focused widget of its root, and the window of

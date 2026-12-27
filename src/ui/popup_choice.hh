@@ -74,6 +74,8 @@ struct PopupChoice: Widget {
   /// would run past the right edge. Submenus always open inside the window, so that they share its input.
   ///
   /// @param[in]  anchor  The anchor in content coordinates, with no height
+  ///
+  /// The anchor is in the root's content coordinates.
   void openAt(const Rectangle &anchor);
 
   ///
@@ -169,6 +171,9 @@ struct PopupChoice: Widget {
   [[nodiscard]] auto step(ListIndex from, i8 direction) const -> ListIndex;
 
   [[nodiscard]] auto near(ListIndex target, i8 direction) const -> ListIndex;
+
+  /// Translate an area in this control's host content coordinates to the root content coordinates
+  [[nodiscard]] auto rootContentArea(const Rectangle &area) -> Rectangle;
 
   Dim maxRows_{8};
   std::size_t scanLimit_{256};

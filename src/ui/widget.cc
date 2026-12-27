@@ -28,10 +28,10 @@ host_{&host},
 bounds_{area}
 {
   layoutManaged(area == RectangleDefault);
-  host.widgetAttached(*this);
   auto *root{host.root()};
   root->enroll(*this);
-  if (not root->focus()) {
+  host.widgetAttached(*this);
+  if (not root->focus() and root->enrolled(*this)) {
     root->focus(this);
   }
 }
@@ -44,10 +44,19 @@ auto Widget::surfaceHost() -> SurfaceHost & {
   return *host_;
 }
 
+auto Widget::surfaceHost() const -> const SurfaceHost & {
+  return *host_;
+}
+
+void Widget::expose() {
+  emit(ExposeEvent{});
+}
+
 Widget::~Widget() {
   if (focusGroup_) {
     focusGroup_->forget(*this);
   }
+  host_->widgetDetached(*this);
   try {
     root()->forget(*this);
   } catch (const std::exception &) { // no root to tell

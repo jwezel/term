@@ -131,6 +131,26 @@ it as a whole; Left and Right move between the menus, also while a popup is open
 anywhere in its window, and `MenuBar::accelerate()` gives the bar a key of its own, F10 by default. Alt+letter is a
 key of its own as well (`Key::AltA` through `Key::AltZ`), decoded from the escape character followed by the letter.
 
+`TabView` shows a tab strip and one selected page at a time. Pages are hosted by `ViewPort` objects: a ViewPort is a
+content surface with a text buffer and a local focus order, with no visibility or scroll state of its own. Tab enters
+the tab bar, then walks the selected page's widgets in order, then leaves to the next widget in the window; Shift-Tab
+reverses that path. The page focus order is attached to the tab control as a `FocusScope` in the root, so switching
+pages changes which ViewPort the scope delegates to without editing the root focus chain. Scopes attach to their owner
+in the root and nest recursively, so a TabView can itself live on a page (or inside a future ScrollArea's ViewPort)
+and still be traversed in place; `Root::tabOrder()` moves the scope with its owner. A scope's `contains()` covers all
+its widgets while `active()` reports the selected page, so focusing an inactive page's widget directly is ignored.
+Left and Right switch tabs while the tab strip has focus, `SelectEvent` reports user changes, and switching pages
+sends `ExposeEvent` to the page's widgets (reselecting the current page exposes it again; the initially selected page
+is current from the start and is not exposed automatically). Page mouse input and the caret are translated once
+across the ViewPort boundary; visibility and input clipping map fragments through the hosting ViewPort and its
+display area.
+No `Widget` visibility flag is involved.
+
+`FocusScope` is the general mechanism behind that plug: a scope attaches to an owning widget, is traversed right
+after it, and loops through its local weak widget order like a subroutine, leaving at its boundary; scopes attached to
+widgets inside another scope nest recursively. `FocusGroup` remains the one-Tab-stop grouping used by menus and button
+groups, and a ViewPort's local order treats a FocusGroup as one stop as well.
+
 The overall `UiStyle::itemSelectionStyle` controls how a list box marks its current row: `ItemSelectionStyle::caret`
 shows the configured `listMarker` (🢒), while `ItemSelectionStyle::highlight` highlights the full row. Highlight is the
 default. A particular list can override the overall choice with `ListBox::itemSelectionStyle()` and return to the

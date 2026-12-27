@@ -1,4 +1,5 @@
 #include "focus_group.hh"
+#include "focus_scope.hh"
 #include "root.hh"
 #include "widget.hh"
 
@@ -56,6 +57,11 @@ auto Root::displayPosition(const Vector &surfacePosition) const -> Vector {
   return surfacePosition + host_.area().position();
 }
 
+auto Root::displayArea() const -> Rectangle {
+  const auto origin{displayOrigin()};
+  return Rectangle{origin, origin + content().size()};
+}
+
 void Root::restyle() {
   for (auto *widget: chain_) {
     if (widget) {
@@ -65,6 +71,9 @@ void Root::restyle() {
 }
 
 void Root::focus(Widget *widget) {
+  if (widget and not reachable(*widget)) {
+    return;
+  }
   auto *previous{focus_};
   focus_ = widget;
   if (previous and previous != widget) {
@@ -81,40 +90,215 @@ void Root::updateCaret() {
 }
 
 void Root::enroll(Widget &widget) {
-  chain_.push_back(&widget);
+  if (not enrolled(widget)) {
+    entries_.push_back(FocusEntry{&widget});
+    chain_.push_back(&widget);
+  }
+}
+
+auto Root::enrolled(const Widget &widget) const -> bool {
+  return std::ranges::find(chain_, &widget) != chain_.end();
+}
+
+void Root::addFocusScope(FocusScope &scope, Widget &owner) {
+  if (std::ranges::find_if(scopeAttachments_, [&scope](const ScopeAttachment &item) {return item.scope == &scope;}) !=
+      scopeAttachments_.end()) {
+    return;
+  }
+  const auto isRootWidget{
+    std::ranges::find_if(entries_, [&owner](const FocusEntry &entry) {return entry.widget == &owner;}) != entries_.end()
+  };
+  FocusScope *parent{};
+  if (not isRootWidget) {
+    for (const auto &attachment: scopeAttachments_) {
+      if (attachment.scope->contains(&owner)) {
+        parent = attachment.scope;
+      }
+    }
+    if (not parent) {
+      throw std::invalid_argument("A focus scope owner must be in the window");
+    }
+  }
+  scopeAttachments_.push_back(ScopeAttachment{&scope, &owner, parent});
+}
+
+auto Root::scopeContainsDeep(const FocusScope &scope, const Widget *widget) const -> bool {
+  if (scope.contains(widget)) {
+    return true;
+  }
+  for (const auto &attachment: scopeAttachments_) {
+    if (attachment.parent == &scope and scopeContainsDeep(*attachment.scope, widget)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+auto Root::scopeActiveDeep(const FocusScope &scope, const Widget *widget) const -> bool {
+  if (scope.active(widget)) {
+    return true;
+  }
+  for (const auto &attachment: scopeAttachments_) {
+    if (attachment.parent == &scope and scope.active(attachment.owner) and
+        scopeActiveDeep(*attachment.scope, widget)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void Root::eraseScopeScopes(const std::vector<FocusScope *> &scopes) {
+  std::vector<FocusScope *> doomed{scopes};
+  for (std::size_t index = 0; index < doomed.size(); ++index) {
+    for (const auto &attachment: scopeAttachments_) {
+      if (attachment.parent == doomed[index] and
+          std::ranges::find(doomed, attachment.scope) == doomed.end()) {
+        doomed.push_back(attachment.scope);
+      }
+    }
+  }
+  std::erase_if(
+    scopeAttachments_,
+    [&doomed](const ScopeAttachment &attachment) {
+      return std::ranges::find(doomed, attachment.scope) != doomed.end();
+    }
+  );
+}
+
+void Root::removeFocusScope(FocusScope &scope) {
+  if (focus_ and scopeContainsDeep(scope, focus_)) {
+    focus(nullptr);
+  }
+  eraseScopeScopes({&scope});
+}
+
+void Root::rebuildChain() {
+  chain_.clear();
+  for (const auto &entry: entries_) {
+    if (entry.widget) {
+      chain_.push_back(entry.widget);
+    }
+  }
+}
+
+auto Root::flatFocusStops() -> std::vector<FocusStop> {
+  std::vector<FocusStop> stops;
+  expandTopLevel(stops);
+  return stops;
+}
+
+void Root::expandAttachments(Widget &owner, std::vector<FocusStop> &stops) {
+  for (const auto &attachment: scopeAttachments_) {
+    if (attachment.owner == &owner) {
+      expandScope(*attachment.scope, stops);
+    }
+  }
+}
+
+void Root::expandScope(FocusScope &scope, std::vector<FocusStop> &stops) {
+  std::vector<Widget *> forwards;
+  for (auto *current{scope.first()}; current;) {
+    if (std::ranges::find(forwards, current) != forwards.end()) {
+      break;
+    }
+    forwards.push_back(current);
+    current = scope.next(*current);
+  }
+  for (std::size_t index = 0; index < forwards.size(); ++index) {
+    auto *forward{forwards[index]};
+    Widget *backward{forward};
+    if (index + 1 < forwards.size()) {
+      if (auto *previous{scope.previous(*forwards[index + 1])}; previous) {
+        backward = previous;
+      }
+    } else if (auto *last{scope.last()}; last) {
+      backward = last;
+    }
+    stops.push_back(FocusStop{forward, backward, forward->focusGroup()});
+    expandAttachments(*forward, stops);
+  }
+}
+
+void Root::expandTopLevel(std::vector<FocusStop> &stops) {
+  std::vector<const FocusGroup *> seenGroups;
+  for (const auto &entry: entries_) {
+    auto *widget{entry.widget};
+    if (not widget) {
+      continue;
+    }
+    if (auto *group{widget->focusGroup()}; group) {
+      if (std::ranges::find(seenGroups, group) != seenGroups.end()) {
+        continue;
+      }
+      seenGroups.push_back(group);
+      auto *first{group->first()};
+      auto *last{group->last()};
+      if (first) {
+        stops.push_back(FocusStop{first, last? last: first, group, true});
+        for (auto *member: group->members()) {
+          if (member) {
+            expandAttachments(*member, stops);
+          }
+        }
+      }
+      continue;
+    }
+    stops.push_back(FocusStop{widget, widget, nullptr, widget->tabbable()});
+    expandAttachments(*widget, stops);
+  }
+}
+
+auto Root::reachable(const Widget &widget) -> bool {
+  if (std::ranges::find(chain_, &widget) != chain_.end()) {
+    return true;
+  }
+  for (const auto &attachment: scopeAttachments_) {
+    if (attachment.parent == nullptr and scopeActiveDeep(*attachment.scope, &widget)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void Root::step(int direction) {
-  const auto count{chain_.size()};
+  const auto stops{flatFocusStops()};
+  const auto count{stops.size()};
   if (count == 0) {
     return;
   }
-  const auto current{std::ranges::find(chain_, focus_)};
+  std::optional<std::size_t> current;
+  if (focus_) {
+    for (std::size_t index = 0; index < count; ++index) {
+      const auto &stop{stops[index]};
+      if (
+        stop.forward == focus_ or stop.backward == focus_ or
+        (stop.group and focus_->focusGroup() == stop.group)
+      ) {
+        current = index;
+        break;
+      }
+    }
+  }
   // From nowhere, the next one is the first and the previous one the last
   const auto start{
-    current == chain_.end()?
+    current?
+      *current:
       (direction > 0? count - 1: 0)
-    :
-      static_cast<std::size_t>(current - chain_.begin())
   };
-  const auto *currentGroup{focus_? focus_->focusGroup(): nullptr};
   for (std::size_t distance = 1; distance <= count; ++distance) {
     const auto index{(start + (direction > 0? distance: count - distance)) % count};
-    if (auto *candidate{chain_[index]}; candidate->tabbable()) {
-      if (auto *group{candidate->focusGroup()}; group) {
-        if (group == currentGroup) {
-          continue; // a group is one stop: it was entered already, so the focus leaves it here
-        }
-        candidate = direction > 0? group->first(): group->last();
-        if (not candidate) {
-          continue;
-        }
-      }
-      if (candidate != focus_) {
-        focus(candidate);
-      }
-      return;
+    const auto &stop{stops[index]};
+    if (not stop.candidate) {
+      continue;
     }
+    auto *candidate{direction > 0? stop.forward: stop.backward};
+    if (not candidate) {
+      continue;
+    }
+    if (candidate != focus_) {
+      focus(candidate);
+    }
+    return;
   }
 }
 
@@ -127,15 +311,26 @@ void Root::focusPrevious() {
 }
 
 void Root::tabOrder(Widget &first, Widget &second) {
-  const auto from{std::ranges::find(chain_, &second)};
-  if (std::ranges::find(chain_, &first) == chain_.end() or from == chain_.end()) {
+  const auto from{
+    std::ranges::find_if(entries_, [&second](const FocusEntry &entry) {return entry.widget == &second;})
+  };
+  if (
+    std::ranges::find_if(entries_, [&first](const FocusEntry &entry) {return entry.widget == &first;}) ==
+      entries_.end() or
+    from == entries_.end()
+  ) {
     throw std::invalid_argument("A widget that is not in the window cannot be put in order");
   }
   if (&first == &second) {
     return;
   }
-  chain_.erase(from);
-  chain_.insert(std::ranges::find(chain_, &first) + 1, &second);
+  auto entry{*from};
+  entries_.erase(from);
+  const auto target{
+    std::ranges::find_if(entries_, [&first](const FocusEntry &item) {return item.widget == &first;})
+  };
+  entries_.insert(target + 1, entry);
+  rebuildChain();
 }
 
 void Root::tabOrder(const std::vector<Widget *> &order) {
@@ -145,7 +340,26 @@ void Root::tabOrder(const std::vector<Widget *> &order) {
 }
 
 void Root::forget(Widget &widget) {
-  std::erase(chain_, &widget);
+  std::vector<FocusScope *> ownedScopes;
+  for (const auto &attachment: scopeAttachments_) {
+    if (attachment.owner == &widget) {
+      ownedScopes.push_back(attachment.scope);
+    }
+  }
+  if (not ownedScopes.empty()) {
+    if (focus_) {
+      for (auto *scope: ownedScopes) {
+        if (scopeContainsDeep(*scope, focus_)) {
+          focus_ = nullptr;
+          updateCaret();
+          break;
+        }
+      }
+    }
+    eraseScopeScopes(ownedScopes);
+  }
+  std::erase_if(entries_, [&widget](const FocusEntry &entry) {return entry.widget == &widget;});
+  rebuildChain();
   if (grab_ == &widget) {
     grab_ = nullptr;
   }
@@ -236,14 +450,20 @@ void Root::handleBlur() {
 /// the display, overlaps a visible fragment of the window.
 ///
 auto Root::visible(const Widget &widget) const -> bool {
-  // The fragments of the widget are in window-relative coordinates (offset by contentOrigin from content
-  // coordinates); they are mapped to the display by adding the host window's position
-  const auto offset{host_.area().position()};
+  // Widget fragments are in their immediate host's surface coordinates. Map them to the display, clip them to the
+  // host's visible area (a ViewPort clips to its content size) and compare with the visible fragments of this root's
+  // window, so covered fragments and covered hosts do not count.
+  const auto &host{widget.surfaceHost()};
+  const auto clip{host.displayArea()};
   for (const auto &widgetFragment: widget.fragments()) {
-    const auto at{widgetFragment.area.position() + offset};
+    const auto at{host.displayPosition(widgetFragment.area.position())};
     const Rectangle shown{at, at + widgetFragment.area.size()};
+    const auto visible{shown & clip};
+    if (not visible) {
+      continue;
+    }
     for (const auto &windowFragment: host_.fragments()) {
-      if (windowFragment.area.intersects(shown)) {
+      if (windowFragment.area.intersects(*visible)) {
         return true;
       }
     }

@@ -87,6 +87,9 @@ struct UiStyle {
   BracketsByState menu{ ///< Menu-button glyphs by state; unlike a drop-down, a menu has no arrow.
     Brackets{"[ ", " ]"}, Brackets{"< ", " >"}, Brackets{"< ", " >"}
   };
+  BracketsByState tab{ ///< Tab glyphs for normal (unselected), focus (selected when focused), and active (selected).
+    Brackets{" ", " "}, Brackets{"< ", " >"}, Brackets{"[ ", " ]"}
+  };
   Brackets popup{" ", " "}; ///< Glyphs surrounding each item in a drop-down popup.
   Brackets list{" ", " "}; ///< Glyphs surrounding each item in a list box.
   std::string_view listMarker{"🢒"}; ///< Marker shown before the current item in caret mode.
@@ -121,6 +124,8 @@ inline constexpr std::array<std::string_view, WidgetStates> inputRoles{"input", 
 inline constexpr std::array<std::string_view, WidgetStates> dropDownRoles{"dropdown", "dropdown.focus", "dropdown.active"};
 /// Menu-button color roles in `WidgetState` order.
 inline constexpr std::array<std::string_view, WidgetStates> menuRoles{"menu", "menu.focus", "menu.active"};
+/// Tab color roles in `WidgetState` order.
+inline constexpr std::array<std::string_view, WidgetStates> tabRoles{"tab", "tab.focus", "tab.active"};
 /// Color role for labels.
 inline constexpr std::string_view labelRole{"label"};
 /// Color role for a drop-down popup.

@@ -44,11 +44,13 @@ sources = [
   'src/ui/radio_button.cc',
   'src/ui/root.cc',
   'src/ui/scroll_bar.cc',
+  'src/ui/tab_view.cc',
   'src/ui/text_buffer.cc',
   'src/ui/text_input.cc',
   'src/ui/toggle_button.cc',
   'src/ui/ui.cc',
   'src/ui/ui_style.cc',
+  'src/ui/viewport.cc',
   'src/ui/widget.cc',
   'src/ui/window.cc',
   'src/util/error.cc',
@@ -74,7 +76,9 @@ headers = [
   'src/ui/decoration.hh',
   'src/ui/drop_down.hh',
   'src/ui/element.hh',
+  'src/ui/expose_event.hh',
   'src/ui/focus_group.hh',
+  'src/ui/focus_scope.hh',
   'src/ui/frame.hh',
   'src/ui/group_box.hh',
   'src/ui/grid.hh',
@@ -97,6 +101,7 @@ headers = [
   'src/ui/scroll_bar.hh',
   'src/ui/selection.hh',
   'src/ui/surface_host.hh',
+  'src/ui/tab_view.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
   'src/ui/text_input.hh',
@@ -105,6 +110,7 @@ headers = [
   'src/ui/ui_event.hh',
   'src/ui/ui_style.hh',
   'src/ui/vertical_box.hh',
+  'src/ui/viewport.hh',
   'src/ui/widget.hh',
   'src/ui/window.hh',
   'src/util/basic.hh',
@@ -156,6 +162,7 @@ test_exe = executable(
   'test/ui/test_text_buffer.cc',
   'test/ui/test_ui.cc',
   'test/ui/test_layout_weights.cc',
+  'test/ui/test_tab_view.cc',
   link_with: shlib,
   dependencies: [test_dep, lib_dep],
   include_directories: lib_incdir
@@ -225,6 +232,8 @@ if doxygen.found()
     'docs/ads/0021-button-groups.md',
     'docs/ads/0022-group-boxes.md',
     'docs/ads/0023-grid-layout.md',
+    'docs/ads/0024-view-port.md',
+    'docs/ads/0025-tab-view-focus-scope.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -274,6 +283,8 @@ if doxygen.found()
     'docs/ads/0021-button-groups.md',
     'docs/ads/0022-group-boxes.md',
     'docs/ads/0023-grid-layout.md',
+    'docs/ads/0024-view-port.md',
+    'docs/ads/0025-tab-view-focus-scope.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

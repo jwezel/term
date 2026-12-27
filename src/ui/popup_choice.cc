@@ -35,7 +35,17 @@ void PopupChoice::caption(const Text &caption) {
 }
 
 void PopupChoice::open() {
-  show(bounds(), false);
+  show(rootContentArea(bounds()), false);
+}
+
+auto PopupChoice::rootContentArea(const Rectangle &area) -> Rectangle {
+  auto *root{this->root()};
+  if (not root) {
+    return area;
+  }
+  const auto &host{surfaceHost()};
+  const auto origin{host.displayPosition(host.surfaceOrigin() + area.position()) - root->displayOrigin()};
+  return Rectangle{origin, origin + area.size()};
 }
 
 void PopupChoice::openAt(const Rectangle &anchor) {
@@ -302,7 +312,7 @@ auto PopupChoice::handleMouseButton(const Event &event) -> bool {
   if (mouse.button() != MouseButton::Button1) {
     return false;
   }
-  const auto inside{contains(bounds(), position)};
+  const auto inside{contains(rootContentArea(bounds()), position)};
   if (mouse.action() == MouseAction::Down) {
     if (popup_) {
       if (const auto item{popup_->itemAt(popupPosition(position))}; item >= 0) {
