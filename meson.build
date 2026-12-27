@@ -224,6 +224,7 @@ if doxygen.found()
     'docs/ads/0020-deferred-display-presentation.md',
     'docs/ads/0021-button-groups.md',
     'docs/ads/0022-group-boxes.md',
+    'docs/ads/0023-grid-layout.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -272,6 +273,7 @@ if doxygen.found()
     'docs/ads/0020-deferred-display-presentation.md',
     'docs/ads/0021-button-groups.md',
     'docs/ads/0022-group-boxes.md',
+    'docs/ads/0023-grid-layout.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

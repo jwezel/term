@@ -26,3 +26,4 @@ one when the decision changes; the conceptual chapters describe the resulting de
 - \subpage adr_deferred_display_presentation
 - \subpage adr_button_groups
 - \subpage adr_group_box
+- \subpage adr_grid_layout

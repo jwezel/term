@@ -32,6 +32,14 @@ divides the available main-axis space between stretching children according to t
 at the beginning, center, or end of the cross axis instead of stretching. `layoutChanged()` notifies the nearest box
 when content changes the preferred size.
 
+A `Grid` is another optional layout helper that arranges children in a fixed number of columns with weighted columns
+and rows, independent column/row spacing, and padding. `GridLayout::order` selects row-major default filling
+(left-to-right across rows) or column-major filling (top-to-bottom down columns); the row count is always
+`ceil(childCount / columns)`. Every child fills its cell; use widget alignment or a nested box inside a cell when
+content should be smaller. `Grid::preferredSize()` takes the maximum child preferred size per column and row, plus
+spacing and padding. Like `Box`, a grid never hosts widgets or owns children; children are created with the host,
+added with `grid.add(child)`, and must be destroyed before the grid.
+
 A `GroupBox` is a focus-less widget derived from `Frame` that paints a titled border and arranges related child widgets
 inside it. Its border style comes from a `BorderStyle` (light/heavy, solid/single-dashed, light rounded corners).
 Like any widget, it is constructed with a `SurfaceHost`, does not derive from `Container`, and does not host a Surface;
