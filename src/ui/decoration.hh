@@ -157,7 +157,7 @@ inline const Char Untouched{NoneRune, RgbNone, RgbNone, {}, AttributeMode::merge
 /// Style of the lines of a border
 struct BorderStyle {
   u1 strength{1};       ///< 1 for a light line, 2 for a heavy one
-  u1 dash{0};           ///< 0 for a solid line, anything else for a dashed one
+  u1 dash{0};           ///< 0 for a solid line, 1 or 2 for the single dashed form
   bool rounded{false};  ///< Rounded corners (only for light lines)
 };
 
@@ -173,13 +173,21 @@ struct BoxDecoration: Decoration {
   /// @param[in]  active          Border style of the active state
   /// @param[in]  inactive        Border style of the inactive state
   /// @param[in]  titleAlignment  Where the title is in the top line
+  /// @param[in]  titlePadding    Spaces on each side of the title in the top line
   explicit BoxDecoration(
     const BorderStyle &active = BorderStyle{},
     const BorderStyle &inactive = BorderStyle{1, 1, false},
-    Alignment titleAlignment = Alignment::left
+    Alignment titleAlignment = Alignment::left,
+    Dim titlePadding = 0
   );
 
   [[nodiscard]] auto insets() const -> Insets override;
+
+  /// Get the number of spaces on each side of the title
+  [[nodiscard]] auto titlePadding() const -> Dim {return titlePadding_;}
+
+  /// Set the number of spaces on each side of the title
+  void titlePadding(Dim padding);
 
   [[nodiscard]] auto draw(
     const Vector &size,
@@ -192,6 +200,7 @@ struct BoxDecoration: Decoration {
   private:
   std::array<BorderStyle, 2> borders_; // by state
   Alignment titleAlignment_;
+  Dim titlePadding_{0};
 };
 
 ///

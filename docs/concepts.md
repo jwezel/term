@@ -32,6 +32,15 @@ divides the available main-axis space between stretching children according to t
 at the beginning, center, or end of the cross axis instead of stretching. `layoutChanged()` notifies the nearest box
 when content changes the preferred size.
 
+A `GroupBox` is a focus-less widget derived from `Frame` that paints a titled border and arranges related child widgets
+inside it. Its border style comes from a `BorderStyle` (light/heavy, solid/single-dashed, light rounded corners).
+Like any widget, it is constructed with a `SurfaceHost`, does not derive from `Container`, and does not host a Surface;
+its private layout helper only computes child areas inside the border and optional padding. Children are created
+with the host, added with `groupBox.add(child)`, and must be destroyed before the group box (declare the group box
+first). The title is embedded in the top
+border; `GroupBox::contentArea()` reports the available inner area, and `GroupBox::move()` moves both the frame and
+its children. Frame uses the existing `frame.inactive` and `title.inactive` color roles.
+
 ## Content alignment and label buddies
 
 `Widget::horizontalAlignment()` and `Widget::verticalAlignment()` position content within the area assigned by a

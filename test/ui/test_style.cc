@@ -173,6 +173,8 @@ TEST_CASE("Box decoration") {
     const BoxDecoration right{BorderStyle{}, BorderStyle{}, Alignment::right};
     CHECK_EQ(draw(right, Vector{10, 3}, active, Text{"Hi"}), "┌──────Hi┐\n│~~~~~~~~│\n└────────┘\n");
     CHECK_EQ(draw(right, Vector{10, 3}, active, Text{"long title text"}), "┌long tit┐\n│~~~~~~~~│\n└────────┘\n");
+    const BoxDecoration padded{BorderStyle{}, BorderStyle{}, Alignment::left, 1};
+    CHECK_EQ(draw(padded, Vector{8, 3}, active, Text{"Hi"}), "┌ Hi ──┐\n│~~~~~~│\n└──────┘\n");
   }
   SUBCASE("Sizes") {
     CHECK_EQ(draw(box, Vector{2, 2}, active, Text{"T"}), "┌┐\n└┘\n"); // there is no room for a title

@@ -16,10 +16,20 @@ auto layer(const Char &below, const Char &on) -> Char {
 
 } // namespace
 
-BoxDecoration::BoxDecoration(const BorderStyle &active, const BorderStyle &inactive, Alignment titleAlignment):
+BoxDecoration::BoxDecoration(
+  const BorderStyle &active,
+  const BorderStyle &inactive,
+  Alignment titleAlignment,
+  Dim titlePadding
+):
 borders_{inactive, active}, // by state
-titleAlignment_{titleAlignment}
+titleAlignment_{titleAlignment},
+titlePadding_{std::max(titlePadding, Dim{0})}
 {}
+
+void BoxDecoration::titlePadding(Dim padding) {
+  titlePadding_ = std::max(padding, Dim{0});
+}
 
 auto BoxDecoration::insets() const -> Insets {
   return Insets{1, 1, 1, 1};
@@ -51,15 +61,22 @@ auto BoxDecoration::draw(
   if (not title.data.empty()) {
     const auto &line{title.data[0]};
     const auto available{toDim(size.x() - 2)}; // between the corners
-    const auto length{std::min(available, toDim(line.size()))};
+    const auto titleWidth{toDim(line.size())};
+    const auto paddedWidth{toDim(titleWidth + 2 * titlePadding_)};
+    const auto length{std::min(available, paddedWidth)};
     const auto slack{toDim(available - length)};
     const auto start{
       toDim(1 + (titleAlignment_ == Alignment::center? slack / 2: titleAlignment_ == Alignment::right? slack: 0))
     };
     const auto &role{colors[titleRole(state)]};
     for (Dim i = 0; i < length; ++i) {
-      const auto &character{line[static_cast<std::size_t>(i)]};
+      const auto titleIndex{toDim(i - titlePadding_)};
       auto &cell{result.data[0][static_cast<std::size_t>(start + i)]};
+      if (titleIndex < 0 or titleIndex >= titleWidth) {
+        cell.rune = ' ';
+        continue;
+      }
+      const auto &character{line[static_cast<std::size_t>(titleIndex)]};
       // the role puts its attributes onto the frame, and what the title has to say for itself onto that
       cell = layer(layer(cell, Char{character.rune, role}), Char{character.rune, character.attributes});
     }

@@ -5,6 +5,7 @@
 #include "ui/color_style.hh"
 #include "ui/decoration.hh"
 #include "ui/frame.hh"
+#include "ui/group_box.hh"
 #include "ui/drop_down.hh"
 #include "ui/horizontal_box.hh"
 #include "ui/label.hh"
@@ -318,6 +319,242 @@ TEST_CASE("UI Window") {
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 5, 10}));
       CHECK_EQ(w3.bounds(), (Rectangle{6, 0, 12, 10}));
       CHECK_EQ(w4.bounds(), (Rectangle{13, 0, 18, 10}));
+    }
+
+    SUBCASE("Group box drawing") {
+      auto group{jwezel::ui::GroupBox(w1, Rectangle{2, 1, 16, 6}, Text{"Details"})};
+      CHECK_EQ(group.focusPolicy(), jwezel::ui::FocusPolicy::none);
+      CHECK_EQ(group.title(), Text{"Details"});
+      CHECK_EQ(group.contentArea(), (Rectangle{3, 2, 15, 5}));
+      CHECK_EQ(group.preferredSize(), Vector{11, 2});
+      CHECK_EQ(
+        std::string(term.display().text()[Rectangle{3, 2, 17, 7}]),
+        "┌ Details ───┐\n"
+        "│            │\n"
+        "│            │\n"
+        "│            │\n"
+        "└────────────┘\n"
+      );
+      group.title(Text{"A"});
+      CHECK_EQ(
+        std::string(term.display().text()[Rectangle{3, 2, 17, 3}]),
+        "┌ A ─────────┐\n"
+      );
+      CHECK_EQ(group.preferredSize(), (Vector{5, 2}));
+      group.title(Text{});
+      CHECK_EQ(
+        std::string(term.display().text()[Rectangle{3, 2, 17, 3}]),
+        "┌────────────┐\n"
+      );
+      CHECK_EQ(group.preferredSize(), (Vector{2, 2}));
+      auto tiny{jwezel::ui::GroupBox(w1, Rectangle{0, 7, 2, 9}, Text{"T"})};
+      CHECK_EQ(std::string(term.display().text()[Rectangle{1, 8, 3, 10}]), "┌┐\n└┘\n");
+    }
+
+    SUBCASE("Group box children") {
+      auto group{
+        jwezel::ui::GroupBox(
+          w1, Rectangle{0, 0, 12, 5}, Text{"G"},
+          jwezel::ui::BoxLayout{
+            .weights = {},
+            .sizes = {jwezel::ui::LayoutSize::fit, jwezel::ui::LayoutSize::fit},
+            .alignments = {},
+            .spacing = 1
+          }
+        )
+      };
+      auto one{jwezel::ui::Label(w1, Text{"One"})};
+      auto two{jwezel::ui::Label(w1, Text{"Two"})};
+      group.add(one);
+      group.add(two);
+      CHECK_EQ(group.contentArea(), (Rectangle{1, 1, 11, 4}));
+      CHECK_EQ(one.bounds(), (Rectangle{1, 1, 11, 2}));
+      CHECK_EQ(two.bounds(), (Rectangle{1, 3, 11, 4}));
+      CHECK_EQ(group.preferredSize(), (Vector{5, 5}));
+      group.remove(one);
+      CHECK_EQ(two.bounds(), (Rectangle{1, 1, 11, 2})); // remaining fit child takes its preferred height
+      group.add(one);
+      CHECK_EQ(one.bounds(), (Rectangle{1, 3, 11, 4}));
+    }
+
+    SUBCASE("Group box movement and layout propagation") {
+      auto group{jwezel::ui::GroupBox(w1, Rectangle{1, 1, 12, 5}, Text{"G"})};
+      auto label{jwezel::ui::Label(w1, Text{"L"})};
+      group.add(label);
+      CHECK_EQ(label.bounds(), (Rectangle{2, 2, 11, 4}));
+      group.move(Rectangle{4, 3, 15, 7});
+      CHECK_EQ(label.bounds(), (Rectangle{5, 4, 14, 6}));
+      CHECK_EQ(
+        std::string(term.display().text()[Rectangle{5, 4, 16, 8}]),
+        "┌ G ──────┐\n"
+        "│L        │\n"
+        "│         │\n"
+        "└─────────┘\n"
+      );
+      CHECK_EQ(term.display().text()[Rectangle{2, 2, 5, 4}], (Text{' '_C, Vector{3, 2}}));
+
+      auto row{
+        jwezel::ui::HorizontalBox(
+          w1, Rectangle{0, 0, 18, 10},
+          jwezel::ui::BoxLayout{
+            .weights = {},
+            .sizes = {jwezel::ui::LayoutSize::fit},
+            .alignments = {},
+          }
+        )
+      };
+      auto boxed{jwezel::ui::GroupBox(w1, Text{"Box"})};
+      auto inner{jwezel::ui::Label(w1, Text{"A"})};
+      boxed.add(inner);
+      row.add(boxed);
+      CHECK_EQ(boxed.bounds(), (Rectangle{0, 0, 7, 10}));
+      inner.content(Text{"Longer"});
+      CHECK_EQ(boxed.bounds(), (Rectangle{0, 0, 8, 10}));
+    }
+
+    SUBCASE("Group box focus and colors") {
+      {
+        auto group{jwezel::ui::GroupBox(w1, Text{"G"})};
+        CHECK_EQ(group.focusPolicy(), jwezel::ui::FocusPolicy::none);
+        CHECK_EQ(group.bounds(), (Rectangle{0, 0, 18, 10}));
+        auto button{jwezel::ui::Button(w1, Text{"Go"})};
+        group.add(button);
+        CHECK_EQ(w1.focus(), &button);
+      }
+
+      w1.colors(&paint);
+      auto framedGroup{jwezel::ui::GroupBox(w1, Rectangle{0, 0, 10, 4}, Text{"Hi"})};
+      CHECK_EQ(framedGroup.title(), Text{"Hi"});
+      const auto cell{
+        [&](jwezel::Dim x, jwezel::Dim y) -> jwezel::Char {
+          return term.display().text().data[static_cast<size_t>(y)][static_cast<size_t>(x)];
+        }
+      };
+      // w1 content origin is (1, 1); group top-left is at display (1, 1)
+      CHECK_EQ(cell(1, 1).rune, U'┌');
+      CHECK_EQ(cell(1, 1).attributes.fg, jwezel::RgbGray5); // frame.inactive
+      CHECK_EQ(cell(1, 1).attributes.attr, jwezel::clear);
+      CHECK_EQ(cell(2, 1).rune, U' ');
+      CHECK_EQ(cell(2, 1).attributes.fg, jwezel::RgbGray5); // padding uses the frame role
+      CHECK_EQ(cell(2, 1).attributes.attr, jwezel::clear);
+      CHECK_EQ(cell(3, 1).rune, U'H'); // title starts after the padded space
+      CHECK_EQ(cell(3, 1).attributes.fg, jwezel::RgbGray5); // title.inactive
+      CHECK_EQ(cell(3, 1).attributes.attr, jwezel::underline);
+      CHECK_EQ(cell(5, 1).rune, U' ');
+      CHECK_EQ(cell(5, 1).attributes.attr, jwezel::clear);
+      CHECK_EQ(term.display().text()[Rectangle{2, 2, 9, 4}], (Text{' '_C, Vector{7, 2}})); // untouched interior
+      w1.colors(&plain);
+    }
+
+    SUBCASE("Group box line styles") {
+      const auto drawn{
+        [&](jwezel::ui::BorderStyle border) {
+          jwezel::ui::GroupBox group{
+            w1, Rectangle{0, 0, 10, 4}, Text{"S"}, jwezel::ui::BoxLayout{},
+            jwezel::ui::Orientation::vertical, jwezel::ui::InheritBackground, border
+          };
+          return std::string(term.display().text()[Rectangle{1, 1, 11, 5}]);
+        }
+      };
+      CHECK_EQ(
+        drawn(jwezel::ui::BorderStyle{2, 0, false}),
+        "┏ S ━━━━━┓\n"
+        "┃        ┃\n"
+        "┃        ┃\n"
+        "┗━━━━━━━━┛\n"
+      );
+      CHECK_EQ(
+        drawn(jwezel::ui::BorderStyle{1, 1, false}),
+        "┌ S ╌╌╌╌╌┐\n"
+        "╎        ╎\n"
+        "╎        ╎\n"
+        "└╌╌╌╌╌╌╌╌┘\n"
+      );
+      CHECK_EQ(
+        drawn(jwezel::ui::BorderStyle{1, 0, true}),
+        "╭ S ─────╮\n"
+        "│        │\n"
+        "│        │\n"
+        "╰────────╯\n"
+      );
+      CHECK_EQ(
+        drawn(jwezel::ui::BorderStyle{2, 0, true}),
+        drawn(jwezel::ui::BorderStyle{2, 0, false})
+      ); // heavy has no rounded corners
+    }
+
+    SUBCASE("Group box title padding updates preferred size") {
+      auto row{
+        jwezel::ui::HorizontalBox(
+          w1, Rectangle{0, 0, 18, 10},
+          jwezel::ui::BoxLayout{
+            .weights = {},
+            .sizes = {jwezel::ui::LayoutSize::fit},
+            .alignments = {},
+          }
+        )
+      };
+      auto boxed{jwezel::ui::GroupBox(w1, Text{"Hi"})};
+      row.add(boxed);
+      CHECK_EQ(boxed.bounds(), (Rectangle{0, 0, 6, 10}));
+      CHECK_EQ(boxed.preferredSize(), (Vector{6, 2}));
+      boxed.titlePadding(2);
+      CHECK_EQ(boxed.bounds(), (Rectangle{0, 0, 8, 10}));
+      CHECK_EQ(boxed.preferredSize(), (Vector{8, 2}));
+      CHECK_EQ(std::string(term.display().text()[Rectangle{1, 1, 9, 2}]), "┌  Hi  ┐\n");
+      boxed.titlePadding(0);
+      CHECK_EQ(boxed.bounds(), (Rectangle{0, 0, 4, 10}));
+      CHECK_EQ(boxed.preferredSize(), (Vector{4, 2}));
+      CHECK_EQ(std::string(term.display().text()[Rectangle{1, 1, 5, 2}]), "┌Hi┐\n");
+    }
+
+    SUBCASE("Group box content padding and horizontal layout") {
+      auto padded{
+        jwezel::ui::GroupBox(
+          w1, Rectangle{0, 0, 12, 5}, Text{"G"},
+          jwezel::ui::BoxLayout{
+            .weights = {},
+            .sizes = {jwezel::ui::LayoutSize::fit},
+            .alignments = {},
+            .padding = 1,
+          }
+        )
+      };
+      auto label{jwezel::ui::Label(w1, Text{"L"})};
+      padded.add(label);
+      CHECK_EQ(padded.contentArea(), (Rectangle{2, 2, 10, 3}));
+      CHECK_EQ(label.bounds(), (Rectangle{2, 2, 10, 3}));
+      CHECK_EQ(padded.preferredSize(), (Vector{5, 5}));
+
+      auto horizontal{
+        jwezel::ui::GroupBox(
+          w1, Rectangle{0, 5, 12, 9}, Text{"H"},
+          jwezel::ui::BoxLayout{
+            .weights = {},
+            .sizes = {jwezel::ui::LayoutSize::stretch, jwezel::ui::LayoutSize::stretch},
+            .alignments = {},
+          },
+          jwezel::ui::Orientation::horizontal
+        )
+      };
+      auto left{jwezel::ui::Label(w1, Text{"A"})};
+      auto right{jwezel::ui::Label(w1, Text{"B"})};
+      horizontal.add(left);
+      horizontal.add(right);
+      CHECK_EQ(left.bounds(), (Rectangle{1, 6, 6, 8}));
+      CHECK_EQ(right.bounds(), (Rectangle{6, 6, 11, 8}));
+    }
+
+    SUBCASE("Destroyed group box detaches surviving children") {
+      auto label{jwezel::ui::Label(w1, Text{"A"})};
+      {
+        auto group{jwezel::ui::GroupBox(w1, Rectangle{0, 0, 10, 4}, Text{"G"})};
+        group.add(label);
+        REQUIRE_EQ(label.bounds(), (Rectangle{1, 1, 9, 3}));
+        label.content(Text{"B"});
+      }
+      label.content(Text{"C"}); // must not reach the destroyed private content box
+      CHECK_EQ(label.bounds(), (Rectangle{1, 1, 9, 3}));
     }
 
     SUBCASE("Auto size") {

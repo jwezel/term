@@ -33,6 +33,7 @@ sources = [
   'src/ui/element.cc',
   'src/ui/focus_group.cc',
   'src/ui/frame.cc',
+  'src/ui/group_box.cc',
   'src/ui/label.cc',
   'src/ext_ui/list_editor.cc',
   'src/ui/menu.cc',
@@ -74,6 +75,7 @@ headers = [
   'src/ui/element.hh',
   'src/ui/focus_group.hh',
   'src/ui/frame.hh',
+  'src/ui/group_box.hh',
   'src/ui/horizontal_box.hh',
   'src/ui/label.hh',
   'src/ui/line_edit.hh',
@@ -217,6 +219,7 @@ if doxygen.found()
     'docs/ads/0019-display-update-batching.md',
     'docs/ads/0020-deferred-display-presentation.md',
     'docs/ads/0021-button-groups.md',
+    'docs/ads/0022-group-boxes.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -264,6 +267,7 @@ if doxygen.found()
     'docs/ads/0019-display-update-batching.md',
     'docs/ads/0020-deferred-display-presentation.md',
     'docs/ads/0021-button-groups.md',
+    'docs/ads/0022-group-boxes.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

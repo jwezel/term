@@ -89,6 +89,16 @@ contact.add(byPhone);
 contact.select(byEmail);
 ```
 
+A group box reuses `Frame` for its titled border and arranges child widgets inside it:
+
+```cpp
+#include <ui/group_box.hh>
+
+jwezel::ui::GroupBox contactDetails{window, jwezel::Text{"Contact"}, jwezel::ui::BoxLayout{.spacing = 1}};
+jwezel::ui::Label email{window, jwezel::Text{"Email"}};
+contactDetails.add(email);
+```
+
 Use an `Action` when an operation should have both a visible control and a keyboard shortcut. Add the same action to
 the button and its window, or use a window action for default Enter / Escape behavior. An action is a value that must
 outlive every host to which it is registered.
