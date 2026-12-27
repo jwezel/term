@@ -27,6 +27,7 @@
 #include <ui/checkbox.hh>
 #include <ui/color_style.hh>
 #include <ui/drop_down.hh>
+#include <ui/group_box.hh>
 #include <ui/horizontal_box.hh>
 #include <ui/label.hh>
 #include <ui/line_edit.hh>
@@ -95,6 +96,7 @@ using
   jwezel::ui::ColorStyle,
   jwezel::ui::DropDown,
   jwezel::ui::FocusPolicy,
+  jwezel::ui::GroupBox,
   jwezel::ui::HorizontalBox,
   jwezel::ui::LayoutSize,
   jwezel::ui::Label,
@@ -303,10 +305,13 @@ struct FieldColumn {
 };
 
 /// Two field columns arranged side by side.
+///
+/// The row is a root-level layout until `GroupBox::add` adopts it as a child; this lets the group box own the content
+/// layout without the field pair knowing about the group box.
 struct FieldPair {
-  FieldPair(Container &parent, size_t rows):
+  FieldPair(SurfaceHost &host, size_t rows):
   layout{
-    parent, RectangleDefault,
+    host, RectangleDefault,
     BoxLayout{
       .weights = {},
       .sizes = {LayoutSize::stretch, LayoutSize::stretch},
@@ -408,7 +413,7 @@ struct Dialog {
   using Done = std::function<void(bool accepted, const PersonRecord &person)>;
 
   static constexpr Dim width{66};
-  static constexpr Dim height{22};
+  static constexpr Dim height{24};
 
   Dialog(Ui &ui, const Vector &position, const ColorStyle *colors, const UiStyle *style, const Done &done):
   window_{
@@ -421,34 +426,20 @@ struct Dialog {
     BoxLayout{
       .weights = {},
       .sizes = {
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::stretch,
-        LayoutSize::fit,
+        LayoutSize::fit,      // personal group
+        LayoutSize::fit,      // traits
+        LayoutSize::fit,      // importance
+        LayoutSize::fit,      // contact group
+        LayoutSize::fit,      // address group
+        LayoutSize::stretch,  // notes
+        LayoutSize::fit,      // footer
       },
       .alignments = {},
-      .padding = 1,
+      .padding = 0,
     }
   },
-  identityRow_{
-    body_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::stretch, LayoutSize::fit},
-      .alignments = {jwezel::ui::LayoutAlign::stretch, jwezel::ui::LayoutAlign::center},
-      .spacing = 1,
-    }
-  },
-  identityHeader_{
-    window_, Text{"PERSONAL  /  BIRTH DATE: YYYY-MM-DD", RgbBlue5, RgbNone, bold}
-  },
-  personal_{body_, 3},
+  personalGroup_{window_, Text{"Personal"}},
+  personal_{window_, 3},
   title_{
     window_, personal_.left.labels, personal_.left.editors, "Title",
     {Text{"Select"}, Text{"Mx."}, Text{"Ms."}, Text{"Mr."}, Text{"Dr."}, Text{"Prof."}}
@@ -479,7 +470,13 @@ struct Dialog {
     body_, RectangleDefault,
     BoxLayout{
       .weights = {},
-      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
+      .sizes = {
+        LayoutSize::fit,
+        LayoutSize::fit,
+        LayoutSize::fit,
+        LayoutSize::fit,
+        LayoutSize::fit,
+      },
       .alignments = {},
       .spacing = 1,
     }
@@ -489,16 +486,17 @@ struct Dialog {
   importanceAverage_{window_, Text{"Average"}, true},
   importanceImportant_{window_, Text{"Important"}, false},
   importanceGroup_{},
-  contactHeader_{window_, Text{"CONTACT  /  HOW TO REACH THEM", RgbBlue5, RgbNone, bold}},
-  contact_{body_, 3},
+  active_{window_, Text{"Active"}, true},
+  contactGroup_{window_, Text{"Contact"}},
+  contact_{window_, 3},
   email_{window_, contact_.left.labels, contact_.left.editors, "Email"},
   phone_{window_, contact_.right.labels, contact_.right.editors, "Phone"},
   mobile_{window_, contact_.left.labels, contact_.left.editors, "Mobile"},
   website_{window_, contact_.right.labels, contact_.right.editors, "Website"},
   organization_{window_, contact_.left.labels, contact_.left.editors, "Company"},
   jobTitle_{window_, contact_.right.labels, contact_.right.editors, "Job title"},
-  addressHeader_{window_, Text{"ADDRESS  /  WHERE THEY LIVE", RgbBlue5, RgbNone, bold}},
-  address_{body_, 3},
+  addressGroup_{window_, Text{"Address"}},
+  address_{window_, 3},
   addressLine1_{window_, address_.left.labels, address_.left.editors, "Street"},
   addressLine2_{window_, address_.right.labels, address_.right.editors, "Apt / unit"},
   city_{window_, address_.left.labels, address_.left.editors, "City"},
@@ -518,7 +516,6 @@ struct Dialog {
   }},
   notes_{body_, 1, true},
   notesField_{window_, notes_.labels, notes_.editors},
-  active_{window_, Text{"Active"}, true},
   footer_{
     body_, RectangleDefault,
     BoxLayout{
@@ -535,21 +532,22 @@ struct Dialog {
   reject_{[done] {done(false, {});}, {Key::Escape, '\x03'}}
   // Ctrl-C comes as a key as well, the terminal is in raw mode
   {
-    identityRow_.add(identityHeader_);
-    identityRow_.add(active_);
+    personalGroup_.add(personal_.layout);
+    contactGroup_.add(contact_.layout);
+    addressGroup_.add(address_.layout);
     traitsRow_.add(traitsLabel_);
     traitsRow_.add(traits_);
     importanceRow_.add(importanceLabel_);
     importanceRow_.add(importanceUnimportant_);
     importanceRow_.add(importanceAverage_);
     importanceRow_.add(importanceImportant_);
+    importanceRow_.add(active_);
     importanceGroup_.add(importanceUnimportant_);
     importanceGroup_.add(importanceAverage_);
     importanceGroup_.add(importanceImportant_);
     footer_.add(hint_);
     footer_.add(ok_);
     footer_.add(cancel_);
-    body_.remove(identityRow_);
     body_.remove(personal_.layout);
     body_.remove(traitsRow_);
     body_.remove(importanceRow_);
@@ -557,21 +555,17 @@ struct Dialog {
     body_.remove(address_.layout);
     body_.remove(notes_.layout);
     body_.remove(footer_);
-    body_.add(identityRow_);
-    body_.add(personal_.layout);
+    body_.add(personalGroup_);
     body_.add(traitsRow_);
     body_.add(importanceRow_);
-    body_.add(contactHeader_);
-    body_.add(contact_.layout);
-    body_.add(addressHeader_);
-    body_.add(address_.layout);
+    body_.add(contactGroup_);
+    body_.add(addressGroup_);
     body_.add(notes_.layout);
     body_.add(footer_);
     traitsLabel_.verticalAlignment(ContentAlignment::center);
-    // Tab: the header checkbox follows the first field so it is reached early, then the field creation order follows.
-    window_.tabOrder(title_.input, active_);
     // Enter and Escape are actions of the whole window. Line edits leave Enter for the default action; the notes
-    // field consumes it as a newline. The buttons trigger the same actions, and Tab follows the order set above.
+    // field consumes it as a newline. The buttons trigger the same actions. Tab follows creation order, which is
+    // the visual order of the dialog.
     window_.add(accept_);
     window_.add(reject_);
     ok_.add(accept_);
@@ -631,8 +625,7 @@ struct Dialog {
 
   Window window_;
   VerticalBox body_;
-  HorizontalBox identityRow_;
-  Label identityHeader_;
+  GroupBox personalGroup_;
   FieldPair personal_;
   ChoiceField title_;
   TextField firstName_;
@@ -649,7 +642,8 @@ struct Dialog {
   RadioButton importanceAverage_;
   RadioButton importanceImportant_;
   ButtonGroup importanceGroup_;
-  Label contactHeader_;
+  Checkbox active_; // declared in visual/tab order, right after the importance radio group
+  GroupBox contactGroup_;
   FieldPair contact_;
   TextField email_;
   TextField phone_;
@@ -657,7 +651,7 @@ struct Dialog {
   TextField website_;
   TextField organization_;
   TextField jobTitle_;
-  Label addressHeader_;
+  GroupBox addressGroup_;
   FieldPair address_;
   TextField addressLine1_;
   TextField addressLine2_;
@@ -667,7 +661,6 @@ struct Dialog {
   ChoiceField country_;
   FieldColumn notes_;
   NotesField notesField_;
-  Checkbox active_;
   HorizontalBox footer_;
   Label hint_;
   Button ok_;
@@ -958,7 +951,7 @@ struct Demo {
     const auto area{window_.area()};
     const Vector position{
       static_cast<Dim>(area.x1() + (width - Dialog::width) / 2),
-      static_cast<Dim>(area.y1() + (height - Dialog::height) / 2)
+      std::max(Dim{0}, static_cast<Dim>(area.y1() + (height - Dialog::height) / 2))
     };
     // Modal windows take the input exclusively while they are open
     dialog_.emplace(
@@ -1063,7 +1056,9 @@ auto main(int argc, char *argv[]) -> int {
       fullscreen? jwezel::Display::Screen::alternate: jwezel::Display::Screen::main
     };
     terminal.display().mouseMode(jwezel::Display::MouseMode::anything);
-    const auto needed{Vector{Demo::width + 2 * Demo::margin, Demo::height + 2}};
+    const auto needed{
+      Vector{Demo::width + 2 * Demo::margin, std::max(static_cast<Dim>(Demo::height + 2), Dialog::height)}
+    };
     if (terminal.display().maxSize().x() < needed.x() or terminal.display().maxSize().y() < needed.y()) {
       throw std::runtime_error(std::format("The terminal needs to be at least {} x {}", needed.x(), needed.y()));
     }
