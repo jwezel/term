@@ -23,6 +23,7 @@
 #include <ui/action.hh>
 #include <ui/box.hh>
 #include <ui/button.hh>
+#include <ui/button_group.hh>
 #include <ui/checkbox.hh>
 #include <ui/color_style.hh>
 #include <ui/drop_down.hh>
@@ -32,6 +33,7 @@
 #include <ui/list_box.hh>
 #include <ui/menu.hh>
 #include <ui/menu_bar.hh>
+#include <ui/radio_button.hh>
 #include <ui/text_area.hh>
 #include <ui/ui.hh>
 #include <ui/vertical_box.hh>
@@ -85,6 +87,7 @@ using
   jwezel::ui::Action,
   jwezel::ui::BoxLayout,
   jwezel::ui::Button,
+  jwezel::ui::ButtonGroup,
   jwezel::ui::Checkbox,
   jwezel::ui::Container,
   jwezel::ui::ContentAlignment,
@@ -100,6 +103,7 @@ using
   jwezel::ui::Menu,
   jwezel::ui::MenuBar,
   jwezel::ui::MenuItem,
+  jwezel::ui::RadioButton,
   jwezel::ui::SurfaceHost,
   jwezel::ui::TextArea,
   jwezel::ui::Ui,
@@ -114,7 +118,7 @@ namespace {
 // window background shines through wherever a role has no background.
 
 // Dark blue main window
-constexpr ColorRoles<25> mainRoles{
+constexpr ColorRoles<27> mainRoles{
   {"frame", CharAttributes{RgbGray6}},
   {"frame.active", CharAttributes{RgbCyan7}},
   {"frame.inactive", CharAttributes{RgbGray4}},
@@ -126,6 +130,8 @@ constexpr ColorRoles<25> mainRoles{
   {"button.focus", CharAttributes{RgbBlack, RgbCyan7}},
   {"checkbox", CharAttributes{RgbBlack, RgbGray7}},
   {"checkbox.focus", CharAttributes{RgbBlack, RgbCyan7}},
+  {"radio", CharAttributes{RgbBlack, RgbGray7}},
+  {"radio.focus", CharAttributes{RgbBlack, RgbCyan7}},
   {"input", CharAttributes{RgbWhite, RgbBlue4}},
   {"input.focus", CharAttributes{RgbWhite, RgbBlue6}},
   {"dropdown", CharAttributes{RgbBlack, RgbGray7}},
@@ -145,7 +151,7 @@ constexpr ColorStyle mainColors{mainRoles};
 
 // Light dialog; it only has to name what is different from the main window, but it is a different table
 constexpr Rgb pale{0.88, 0.93, 1.0};
-constexpr ColorRoles<21> dialogRoles{
+constexpr ColorRoles<23> dialogRoles{
   {"frame", CharAttributes{RgbBlue5}},
   {"frame.inactive", CharAttributes{RgbGray4}},
   {"title", CharAttributes{RgbBlack, RgbNone, bold}},
@@ -155,6 +161,8 @@ constexpr ColorRoles<21> dialogRoles{
   {"button.focus", CharAttributes{RgbWhite, RgbBlue7}},
   {"checkbox", CharAttributes{RgbWhite, RgbBlue5}},
   {"checkbox.focus", CharAttributes{RgbWhite, RgbBlue7}},
+  {"radio", CharAttributes{RgbWhite, RgbBlue5}},
+  {"radio.focus", CharAttributes{RgbWhite, RgbBlue7}},
   {"input", CharAttributes{RgbBlack, RgbWhite}},
   {"input.focus", CharAttributes{RgbBlack, pale}},
   {"dropdown", CharAttributes{RgbWhite, RgbBlue5}},
@@ -188,6 +196,13 @@ auto plain(const Text &text) -> std::string {
   return result;
 }
 
+/// How important a contact is.
+enum class Importance {
+  unimportant,
+  average,
+  important
+};
+
 /// Value-owned data collected by the address-book dialog.
 struct PersonRecord {
   std::string title;
@@ -212,6 +227,7 @@ struct PersonRecord {
   std::vector<std::string> preferredTraits;
   std::string notes;
   bool active{true};
+  Importance importance{Importance::average};
 
   [[nodiscard]] auto displayName() const -> std::string {
     auto result{title};
@@ -235,6 +251,11 @@ struct PersonRecord {
     }
     if (not active) {
       result += "  ·  inactive";
+    }
+    if (importance == Importance::important) {
+      result += "  ·  important";
+    } else if (importance == Importance::unimportant) {
+      result += "  ·  unimportant";
     }
     for (const auto &trait: traits) {
       const auto preferred{std::find(preferredTraits.begin(), preferredTraits.end(), trait) != preferredTraits.end()};
@@ -407,6 +428,7 @@ struct Dialog {
         LayoutSize::fit,
         LayoutSize::fit,
         LayoutSize::fit,
+        LayoutSize::fit,
         LayoutSize::stretch,
         LayoutSize::fit,
       },
@@ -453,6 +475,20 @@ struct Dialog {
     {Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}},
     {Text{"Kind"}}
   },
+  importanceRow_{
+    body_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
+      .alignments = {},
+      .spacing = 1,
+    }
+  },
+  importanceLabel_{window_, Text{"Importance:"}},
+  importanceUnimportant_{window_, Text{"Unimportant"}, false},
+  importanceAverage_{window_, Text{"Average"}, true},
+  importanceImportant_{window_, Text{"Important"}, false},
+  importanceGroup_{},
   contactHeader_{window_, Text{"CONTACT  /  HOW TO REACH THEM", RgbBlue5, RgbNone, bold}},
   contact_{body_, 3},
   email_{window_, contact_.left.labels, contact_.left.editors, "Email"},
@@ -503,12 +539,20 @@ struct Dialog {
     identityRow_.add(active_);
     traitsRow_.add(traitsLabel_);
     traitsRow_.add(traits_);
+    importanceRow_.add(importanceLabel_);
+    importanceRow_.add(importanceUnimportant_);
+    importanceRow_.add(importanceAverage_);
+    importanceRow_.add(importanceImportant_);
+    importanceGroup_.add(importanceUnimportant_);
+    importanceGroup_.add(importanceAverage_);
+    importanceGroup_.add(importanceImportant_);
     footer_.add(hint_);
     footer_.add(ok_);
     footer_.add(cancel_);
     body_.remove(identityRow_);
     body_.remove(personal_.layout);
     body_.remove(traitsRow_);
+    body_.remove(importanceRow_);
     body_.remove(contact_.layout);
     body_.remove(address_.layout);
     body_.remove(notes_.layout);
@@ -516,6 +560,7 @@ struct Dialog {
     body_.add(identityRow_);
     body_.add(personal_.layout);
     body_.add(traitsRow_);
+    body_.add(importanceRow_);
     body_.add(contactHeader_);
     body_.add(contact_.layout);
     body_.add(addressHeader_);
@@ -578,6 +623,9 @@ struct Dialog {
       .preferredTraits = std::move(preferredTraits),
       .notes = notesField_.value(),
       .active = active_.checked(),
+      .importance = importanceUnimportant_.checked()? Importance::unimportant:
+        importanceImportant_.checked()? Importance::important:
+        Importance::average,
     };
   }
 
@@ -595,6 +643,12 @@ struct Dialog {
   HorizontalBox traitsRow_;
   Label traitsLabel_;
   jwezel::ui::ListEditor traits_;
+  HorizontalBox importanceRow_;
+  Label importanceLabel_;
+  RadioButton importanceUnimportant_;
+  RadioButton importanceAverage_;
+  RadioButton importanceImportant_;
+  ButtonGroup importanceGroup_;
   Label contactHeader_;
   FieldPair contact_;
   TextField email_;
