@@ -225,9 +225,9 @@ auto TabView::tabArea(Dim index) -> Rectangle {
   }
   auto x{bounds().x1()};
   for (Dim i{0}; i < index; ++i) {
-    x = toDim(x + tabWidth(i, tabState(i)) + 1);
+    x = toDim(x + tabWidth(i) + 1);
   }
-  const auto width{tabWidth(index, tabState(index))};
+  const auto width{tabWidth(index)};
   return Rectangle{x, bounds().y1(), toDim(x + width), toDim(bounds().y1() + 1)};
 }
 
@@ -237,6 +237,7 @@ void TabView::render() {
     return;
   }
   auto visible{canvas(tabRoles[static_cast<std::size_t>(WidgetState::normal)])};
+  const auto [leftWidth, rightWidth]{tabBracketWidths()};
   auto x{Dim{0}};
   for (Dim index{0}; index < pageCount(); ++index) {
     const auto state{tabState(index)};
@@ -245,15 +246,15 @@ void TabView::render() {
     const Text left{brackets.left};
     const Text right{brackets.right};
     const auto &title{pages_[static_cast<std::size_t>(index)].title};
-    const auto width{tabWidth(index, state)};
+    const auto width{tabWidth(index)};
     if (x >= size.x()) {
       break;
     }
     auto tab{Text{Space, Vector{width, 1}}};
     tab.setAttr(colors()[role], RectangleMax, AttributeMode::replace);
     overlay(tab, left, Vector{0, 0});
-    overlay(tab, title, Vector{left.width(), 0});
-    overlay(tab, right, Vector{toDim(left.width() + title.width()), 0});
+    overlay(tab, title, Vector{leftWidth, 0});
+    overlay(tab, right, Vector{toDim(width - rightWidth), 0});
     overlay(visible, tab, Vector{x, 0});
     x = toDim(x + width + 1);
   }
@@ -277,14 +278,7 @@ auto TabView::preferredSize() -> Vector {
     if (index > 0) {
       width = toDim(width + 1);
     }
-    const auto widest{
-      std::max({
-        tabWidth(index, WidgetState::normal),
-        tabWidth(index, WidgetState::focus),
-        tabWidth(index, WidgetState::active)
-      })
-    };
-    width = toDim(width + widest);
+    width = toDim(width + tabWidth(index));
   }
   if (pages_.empty()) {
     return Vector{width, 0};
@@ -418,13 +412,19 @@ auto TabView::tabState(Dim index) -> WidgetState {
   return focused()? WidgetState::focus: WidgetState::active;
 }
 
-auto TabView::tabWidth(Dim index, WidgetState state) -> Dim {
-  const auto &brackets{uiStyle().tab[static_cast<std::size_t>(state)]};
-  return toDim(
-    Text{brackets.left}.width() +
-    pages_[static_cast<std::size_t>(index)].title.width() +
-    Text{brackets.right}.width()
-  );
+auto TabView::tabBracketWidths() -> std::pair<Dim, Dim> {
+  auto left{Dim{0}};
+  auto right{Dim{0}};
+  for (const auto &brackets: uiStyle().tab) {
+    left = std::max(left, toDim(Text{brackets.left}.width()));
+    right = std::max(right, toDim(Text{brackets.right}.width()));
+  }
+  return {left, right};
+}
+
+auto TabView::tabWidth(Dim index) -> Dim {
+  const auto [left, right]{tabBracketWidths()};
+  return toDim(left + pages_[static_cast<std::size_t>(index)].title.width() + right);
 }
 
 auto TabView::tabAt(const Vector &position) -> Dim {

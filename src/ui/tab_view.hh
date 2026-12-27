@@ -9,6 +9,7 @@
 #include <term/device.hh>
 #include <term/geometry.hh>
 #include <term/surface.hh>
+#include <utility>
 #include <vector>
 
 namespace jwezel::ui {
@@ -119,7 +120,8 @@ struct TabView: Widget, FocusScope {
   void exposePage(ViewPort &viewport);
   void activate(Dim index, const Event &event);
   [[nodiscard]] auto tabState(Dim index) -> WidgetState;
-  [[nodiscard]] auto tabWidth(Dim index, WidgetState state) -> Dim;
+  [[nodiscard]] auto tabBracketWidths() -> std::pair<Dim, Dim>;
+  [[nodiscard]] auto tabWidth(Dim index) -> Dim;
   [[nodiscard]] auto tabAt(const Vector &position) -> Dim;
   [[nodiscard]] auto pageTarget(const Vector &rootContentPosition) -> Widget *;
   [[nodiscard]] auto liveWidget(Widget *widget) -> bool;

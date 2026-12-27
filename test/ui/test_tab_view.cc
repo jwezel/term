@@ -402,6 +402,23 @@ TEST_CASE("View port and tab view") {
     CHECK_FALSE(drop.isOpen());
   }
 
+  SUBCASE("Tab view page drop down opens with a mouse click") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 40, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    auto tabs{jwezel::ui::TabView(w1, Rectangle{10, 2, 30, 9})};
+    auto &page{tabs.add(Text{"Menu"})};
+    auto drop{jwezel::ui::DropDown(page, Rectangle{0, 0, 10, 1}, std::vector<Text>{Text{"Alpha"}, Text{"Beta"}})};
+    send(inputWrite, "\x1b[<0;11;4M"); // page cell (0, 0): display (10, 3), 1-based (11, 4)
+    term.runEvent();
+    CHECK(drop.isOpen());
+    CHECK_EQ(w1.focus(), &drop);
+    send(inputWrite, "\x1b[<0;11;4m");
+    term.runEvent();
+    CHECK(drop.isOpen());
+    CHECK_NE(std::string{term.display().text()[Rectangle{10, 4, 20, 5}]}.find("Alpha"), std::string::npos);
+  }
+
   SUBCASE("View port focus order collapses FocusGroups") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
@@ -458,6 +475,33 @@ TEST_CASE("View port and tab view") {
     CHECK_EQ(tabs.preferredSize(), (Vector{12, 4}));
   }
 
+  SUBCASE("Tab view keeps tab positions stable across decoration changes") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    auto tabs{jwezel::ui::TabView(w1, Rectangle{0, 0, 20, 6})};
+    auto &page1{tabs.add(Text{"One"})};
+    auto button1{jwezel::ui::Button(page1, Rectangle{0, 0, 10, 1}, Text{"Go"})};
+    auto &page2{tabs.add(Text{"Two"})};
+    auto label2{jwezel::ui::Label(page2, Rectangle{0, 0, 10, 1}, Text{"Page B"})};
+    (void)button1;
+    (void)label2;
+    CHECK_EQ(tabs.tabArea(0), (Rectangle{0, 0, 5, 1}));
+    CHECK_EQ(tabs.tabArea(1), (Rectangle{6, 0, 11, 1}));
+    CHECK_EQ(term.display().text()[Rectangle{0, 0, 5, 1}], Text{"<One>"});
+    CHECK_EQ(term.display().text()[Rectangle{6, 0, 11, 1}], Text{" Two "});
+    w1.focus(&button1);
+    CHECK_EQ(tabs.tabArea(0), (Rectangle{0, 0, 5, 1}));
+    CHECK_EQ(tabs.tabArea(1), (Rectangle{6, 0, 11, 1}));
+    CHECK_EQ(term.display().text()[Rectangle{0, 0, 5, 1}], Text{"[One]"});
+    CHECK_EQ(term.display().text()[Rectangle{6, 0, 11, 1}], Text{" Two "});
+    tabs.select(1);
+    CHECK_EQ(tabs.tabArea(0), (Rectangle{0, 0, 5, 1}));
+    CHECK_EQ(tabs.tabArea(1), (Rectangle{6, 0, 11, 1}));
+    CHECK_EQ(term.display().text()[Rectangle{0, 0, 5, 1}], Text{" One "});
+    CHECK_EQ(term.display().text()[Rectangle{6, 0, 11, 1}], Text{"<Two>"});
+  }
+
   SUBCASE("Tab view paints tabs and the selected page and forwards mouse input") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
@@ -471,9 +515,9 @@ TEST_CASE("View port and tab view") {
     (void)label1;
     (void)label2;
     CHECK(tabs.focused());
-    CHECK_EQ(tabs.tabArea(0), (Rectangle{0, 0, 7, 1}));
-    CHECK_EQ(tabs.tabArea(1), (Rectangle{8, 0, 13, 1}));
-    CHECK_EQ(term.display().text()[tabs.tabArea(0)], Text{"< One >"});
+    CHECK_EQ(tabs.tabArea(0), (Rectangle{0, 0, 5, 1}));
+    CHECK_EQ(tabs.tabArea(1), (Rectangle{6, 0, 11, 1}));
+    CHECK_EQ(term.display().text()[tabs.tabArea(0)], Text{"<One>"});
     CHECK_EQ(term.display().text()[tabs.tabArea(1)], Text{" Two "});
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 10, 2}]}.substr(0, 6), "Page A");
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 10, 2}]}.find("Page B"), std::string::npos);
@@ -496,7 +540,7 @@ TEST_CASE("View port and tab view") {
     term.runEvent();
     CHECK_EQ(tabs.selected(), 1);
     CHECK_EQ(term.display().text()[tabs.tabArea(0)], Text{" One "});
-    CHECK_EQ(term.display().text()[tabs.tabArea(1)], Text{"< Two >"});
+    CHECK_EQ(term.display().text()[tabs.tabArea(1)], Text{"<Two>"});
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 10, 2}]}.substr(0, 6), "Page B");
   }
 

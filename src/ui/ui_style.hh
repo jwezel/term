@@ -88,7 +88,7 @@ struct UiStyle {
     Brackets{"[ ", " ]"}, Brackets{"< ", " >"}, Brackets{"< ", " >"}
   };
   BracketsByState tab{ ///< Tab glyphs for normal (unselected), focus (selected when focused), and active (selected).
-    Brackets{" ", " "}, Brackets{"< ", " >"}, Brackets{"[ ", " ]"}
+    Brackets{" ", " "}, Brackets{"<", ">"}, Brackets{"[", "]"}
   };
   Brackets popup{" ", " "}; ///< Glyphs surrounding each item in a drop-down popup.
   Brackets list{" ", " "}; ///< Glyphs surrounding each item in a list box.

@@ -22,7 +22,10 @@ constructed with that host and must be destroyed before the TabView. `contains()
 `active()` reports only the selected page, so direct focus requests for inactive page widgets are ignored.
 
 Only the selected page is cropped below the one-row tab strip. The tab strip uses `UiStyle::tab` glyphs and
-`tabRoles` (`tab`, `tab.focus`, `tab.active`); Left/Right wrap selection while the tab bar is focused; mouse clicks on
+`tabRoles` (`tab`, `tab.focus`, `tab.active`); the default tab glyphs use single-column bracket slots, with the normal
+state replacing the brackets with spaces, and every tab reserves the widest left/right glyph widths across all states
+so changing the decoration (focus/selection) never moves a tab header or its title. Left/Right wrap selection while
+the tab bar is focused; mouse clicks on
 tabs and page widgets are translated once into page coordinates and forwarded to the selected page. `select()` is
 programmatic and silent; user changes emit `SelectEvent` with the previous and new index and title. Selecting a page
 exposes its widgets through `ExposeEvent` (reselecting the current page exposes it again without changing selection);

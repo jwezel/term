@@ -312,7 +312,10 @@ auto PopupChoice::handleMouseButton(const Event &event) -> bool {
   if (mouse.button() != MouseButton::Button1) {
     return false;
   }
-  const auto inside{contains(rootContentArea(bounds()), position)};
+  // Mouse events reach the control in its host's content coordinates: root-hosted controls get root content
+  // coordinates, while a page host translates root coordinates to page coordinates before forwarding. The popup
+  // itself lives in root content coordinates, which `rootContentArea()` translates to when opening.
+  const auto inside{contains(bounds(), position)};
   if (mouse.action() == MouseAction::Down) {
     if (popup_) {
       if (const auto item{popup_->itemAt(popupPosition(position))}; item >= 0) {
