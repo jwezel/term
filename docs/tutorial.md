@@ -56,9 +56,23 @@ box's main axis to its `preferredSize()`. `BoxLayout::alignments` controls its c
 
 ## 3. Handle widget events and actions
 
-Widgets expose typed event helpers such as `Button::onPress`, `DropDown::onSelect`, and `TextInput::onAccept`. General
-event handlers use the same `(const Element &, const Event &)` signature and can inspect the typed event with
-`event.as<YourEvent>()`.
+Widgets expose typed event helpers such as `Button::onPress`, `DropDown::onSelect`, `Checkbox::onToggle`, and
+`TextInput::onAccept`. General event handlers use the same `(const Element &, const Event &)` signature and can
+inspect the typed event with `event.as<YourEvent>()`.
+
+A checkbox is a focusable field with its own caption; Space, Enter, or a click toggles it and `onToggle()` reports the
+new state:
+
+```cpp
+#include <ui/checkbox.hh>
+
+jwezel::ui::Checkbox active{window, jwezel::Text{"Active"}, true};
+active.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &event) {
+  const auto checked{event.as<jwezel::ui::ToggleEvent>().checked()};
+  (void)checked;
+  return true;
+});
+```
 
 Use an `Action` when an operation should have both a visible control and a keyboard shortcut. Add the same action to
 the button and its window, or use a window action for default Enter / Escape behavior. An action is a value that must

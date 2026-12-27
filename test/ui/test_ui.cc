@@ -1,5 +1,6 @@
 #include "ui/action.hh"
 #include "ui/button.hh"
+#include "ui/checkbox.hh"
 #include "ui/color_style.hh"
 #include "ui/decoration.hh"
 #include "ui/frame.hh"
@@ -100,7 +101,7 @@ constexpr ColorRoles<4> paintRoles{
 constexpr ColorStyle paint{paintRoles};
 
 // Colors for every widget; the attributes are there to see that they are taken away again
-constexpr ColorRoles<10> widgetRoles{
+constexpr ColorRoles<13> widgetRoles{
   {"label", jwezel::CharAttributes{jwezel::RgbYellow}},
   {"button", jwezel::CharAttributes{jwezel::RgbBlue}},
   {"button.focus", jwezel::CharAttributes{jwezel::RgbGreen}},
@@ -111,6 +112,9 @@ constexpr ColorRoles<10> widgetRoles{
   {"dropdown.active", jwezel::CharAttributes{jwezel::RgbMagenta}},
   {"popup", jwezel::CharAttributes{jwezel::RgbNone, jwezel::RgbGray3}},
   {"popup.highlight", jwezel::CharAttributes{jwezel::RgbWhite, jwezel::RgbBlue5, jwezel::bold}},
+  {"checkbox", jwezel::CharAttributes{jwezel::RgbCyan}},
+  {"checkbox.focus", jwezel::CharAttributes{jwezel::RgbGreen}},
+  {"checkbox.active", jwezel::CharAttributes{jwezel::RgbNone, jwezel::RgbRed, jwezel::reverse}},
 };
 constexpr ColorStyle widgetColors{widgetRoles};
 
@@ -739,6 +743,162 @@ TEST_CASE("UI Window") {
         term.runEvent();
         CHECK_FALSE(called);
       }
+    }
+    SUBCASE("Checkbox") {
+      auto checkbox{jwezel::ui::Checkbox(w1, Rectangle{0, 0, 14, 1}, Text{"Remember"}, true)};
+      auto test2{test};
+      test2.patch(Text{"[✓] Remember"}, Vector{1, 1});
+      CHECK_EQ(term.display().text(), test2);
+      CHECK(checkbox.checked());
+      CHECK_EQ(checkbox.focusPolicy(), jwezel::ui::FocusPolicy::strong);
+      CHECK_EQ(w1.focus(), &checkbox);
+      CHECK_EQ(checkbox.preferredSize().x(), Dim{12});
+      CHECK_EQ(checkbox.preferredSize().y(), Dim{1});
+
+      SUBCASE("Space toggles it") {
+        bool called{false};
+        bool state{true};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &event) {
+          called = true;
+          state = event.as<jwezel::ui::ToggleEvent>().checked();
+          return true;
+        });
+        REQUIRE_NE(fputs(" ", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK_FALSE(checkbox.checked());
+        CHECK(called);
+        CHECK_FALSE(state);
+        auto test3{test};
+        test3.patch(Text{"[ ] Remember"}, Vector{1, 1});
+        CHECK_EQ(term.display().text(), test3);
+      }
+
+      SUBCASE("Enter toggles it") {
+        REQUIRE_NE(fputs("\r", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK_FALSE(checkbox.checked());
+        REQUIRE_NE(fputs("\r", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK(checkbox.checked());
+      }
+
+      SUBCASE("Click toggles it") {
+        int calls{0};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        auto send{
+          [&](const char *input) {
+            REQUIRE_NE(fputs(input, inputWrite), EOF);
+            REQUIRE_FALSE(fflush(inputWrite));
+            term.runEvent();
+          }
+        };
+        send("\x1b[<0;2;2M"); // press inside: still checked
+        CHECK(checkbox.checked());
+        CHECK_EQ(calls, 0);
+        send("\x1b[<0;2;2m"); // release inside: toggles
+        CHECK_FALSE(checkbox.checked());
+        CHECK_EQ(calls, 1);
+      }
+
+      SUBCASE("Click outside cancels") {
+        int calls{0};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        auto send{
+          [&](const char *input) {
+            REQUIRE_NE(fputs(input, inputWrite), EOF);
+            REQUIRE_FALSE(fflush(inputWrite));
+            term.runEvent();
+          }
+        };
+        send("\x1b[<0;2;2M"); // press inside
+        send("\x1b[<32;20;2M"); // drag outside
+        send("\x1b[<0;20;2m"); // release outside: no toggle
+        CHECK(checkbox.checked());
+        CHECK_EQ(calls, 0);
+        send("\x1b[<0;2;2m"); // stray release inside: no toggle either
+        CHECK(checkbox.checked());
+        CHECK_EQ(calls, 0);
+      }
+
+      SUBCASE("Wheel and other buttons do not toggle") {
+        int calls{0};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        auto send{
+          [&](const char *input) {
+            REQUIRE_NE(fputs(input, inputWrite), EOF);
+            REQUIRE_FALSE(fflush(inputWrite));
+            term.runEvent();
+          }
+        };
+        send("\x1b[<64;2;2M"); // wheel up
+        send("\x1b[<65;2;2M"); // wheel down
+        send("\x1b[<1;2;2M"); // another button
+        send("\x1b[<1;2;2m");
+        CHECK(checkbox.checked());
+        CHECK_EQ(calls, 0);
+      }
+
+      SUBCASE("Pressing outside then releasing inside does not toggle") {
+        int calls{0};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        auto send{
+          [&](const char *input) {
+            REQUIRE_NE(fputs(input, inputWrite), EOF);
+            REQUIRE_FALSE(fflush(inputWrite));
+            term.runEvent();
+          }
+        };
+        send("\x1b[<0;16;2M"); // press inside the window, outside the checkbox
+        send("\x1b[<32;2;2M"); // drag in
+        send("\x1b[<0;2;2m"); // release inside: no toggle
+        CHECK(checkbox.checked());
+        CHECK_EQ(calls, 0);
+      }
+
+      SUBCASE("Programmatic checked is silent") {
+        int calls{0};
+        checkbox.onToggle([&](const jwezel::ui::Element &, const jwezel::Event &) {++calls; return true;});
+        checkbox.checked(false);
+        CHECK_FALSE(checkbox.checked());
+        CHECK_EQ(calls, 0);
+        auto test3{test};
+        test3.patch(Text{"[ ] Remember"}, Vector{1, 1});
+        CHECK_EQ(term.display().text(), test3);
+      }
+
+      SUBCASE("Caption change resizes") {
+        checkbox.caption(Text{"Notify"});
+        CHECK_EQ(checkbox.preferredSize().x(), Dim{10});
+        auto test3{test};
+        test3.patch(Text{"[✓] Notify"}, Vector{1, 1});
+        CHECK_EQ(term.display().text(), test3);
+      }
+
+      SUBCASE("Actions run when toggled") {
+        int calls{0};
+        jwezel::ui::Action toggleAction{[&calls] {++calls;}};
+        checkbox.add(toggleAction);
+        REQUIRE_NE(fputs(" ", inputWrite), EOF);
+        REQUIRE_FALSE(fflush(inputWrite));
+        term.runEvent();
+        CHECK_EQ(calls, 1);
+      }
+    }
+    SUBCASE("Tab reaches a checkbox") {
+      auto before{jwezel::ui::Button(w1, Rectangle{0, 0, 8, 1}, Text{"Before"})};
+      auto checkbox{jwezel::ui::Checkbox(w1, Rectangle{0, 2, 14, 3}, Text{"Remember"}, true)};
+      REQUIRE_EQ(w1.focus(), &before);
+      REQUIRE_NE(fputs("\t", inputWrite), EOF);
+      REQUIRE_FALSE(fflush(inputWrite));
+      term.runEvent();
+      CHECK_EQ(w1.focus(), &checkbox);
+      REQUIRE_NE(fputs("\x1b[Z", inputWrite), EOF);
+      REQUIRE_FALSE(fflush(inputWrite));
+      term.runEvent();
+      CHECK_EQ(w1.focus(), &before);
     }
     SUBCASE("Text input") {
       auto input{jwezel::ui::LineEdit(w1, Rectangle{0, 0, 18, 3}, "Hello")};
@@ -2346,6 +2506,17 @@ TEST_CASE("UI Window") {
         send("\x1b"); // closed
         CHECK_FALSE(drop.isOpen());
         CHECK_EQ(cell(1, 9).attributes.fg, jwezel::RgbCyan); // "dropdown.focus" is not there: "dropdown"
+      }
+      SUBCASE("The checkbox") {
+        auto check{jwezel::ui::Checkbox(w1, Rectangle{0, 10, 14, 11}, Text{"Check"})};
+        CHECK_EQ(cell(1, 11).attributes.fg, jwezel::RgbCyan); // checkbox
+        click(1, 11); // display position: content (0, 10)
+        CHECK_EQ(w1.focus(), &check);
+        CHECK_EQ(cell(1, 11).attributes.fg, jwezel::RgbGreen); // checkbox.focus
+        send("\x1b[<0;2;12M"); // press: active
+        CHECK_EQ(cell(1, 11).attributes.bg, jwezel::RgbRed);
+        send("\x1b[<0;2;12m"); // release
+        CHECK_EQ(cell(1, 11).attributes.bg, jwezel::RgbNone);
       }
       SUBCASE("Changing the color style draws everything again") {
         w1.colors(nullptr);

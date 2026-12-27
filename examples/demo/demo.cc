@@ -23,6 +23,7 @@
 #include <ui/action.hh>
 #include <ui/box.hh>
 #include <ui/button.hh>
+#include <ui/checkbox.hh>
 #include <ui/color_style.hh>
 #include <ui/drop_down.hh>
 #include <ui/horizontal_box.hh>
@@ -84,6 +85,7 @@ using
   jwezel::ui::Action,
   jwezel::ui::BoxLayout,
   jwezel::ui::Button,
+  jwezel::ui::Checkbox,
   jwezel::ui::Container,
   jwezel::ui::ContentAlignment,
   jwezel::ui::ColorRoles,
@@ -112,7 +114,7 @@ namespace {
 // window background shines through wherever a role has no background.
 
 // Dark blue main window
-constexpr ColorRoles<23> mainRoles{
+constexpr ColorRoles<25> mainRoles{
   {"frame", CharAttributes{RgbGray6}},
   {"frame.active", CharAttributes{RgbCyan7}},
   {"frame.inactive", CharAttributes{RgbGray4}},
@@ -122,6 +124,8 @@ constexpr ColorRoles<23> mainRoles{
   {"label", CharAttributes{RgbGray9}},
   {"button", CharAttributes{RgbBlack, RgbGray7}},
   {"button.focus", CharAttributes{RgbBlack, RgbCyan7}},
+  {"checkbox", CharAttributes{RgbBlack, RgbGray7}},
+  {"checkbox.focus", CharAttributes{RgbBlack, RgbCyan7}},
   {"input", CharAttributes{RgbWhite, RgbBlue4}},
   {"input.focus", CharAttributes{RgbWhite, RgbBlue6}},
   {"dropdown", CharAttributes{RgbBlack, RgbGray7}},
@@ -141,7 +145,7 @@ constexpr ColorStyle mainColors{mainRoles};
 
 // Light dialog; it only has to name what is different from the main window, but it is a different table
 constexpr Rgb pale{0.88, 0.93, 1.0};
-constexpr ColorRoles<19> dialogRoles{
+constexpr ColorRoles<21> dialogRoles{
   {"frame", CharAttributes{RgbBlue5}},
   {"frame.inactive", CharAttributes{RgbGray4}},
   {"title", CharAttributes{RgbBlack, RgbNone, bold}},
@@ -149,6 +153,8 @@ constexpr ColorRoles<19> dialogRoles{
   {"label", CharAttributes{RgbBlack}},
   {"button", CharAttributes{RgbWhite, RgbBlue5}},
   {"button.focus", CharAttributes{RgbWhite, RgbBlue7}},
+  {"checkbox", CharAttributes{RgbWhite, RgbBlue5}},
+  {"checkbox.focus", CharAttributes{RgbWhite, RgbBlue7}},
   {"input", CharAttributes{RgbBlack, RgbWhite}},
   {"input.focus", CharAttributes{RgbBlack, pale}},
   {"dropdown", CharAttributes{RgbWhite, RgbBlue5}},
@@ -205,6 +211,7 @@ struct PersonRecord {
   std::vector<std::string> traits;
   std::vector<std::string> preferredTraits;
   std::string notes;
+  bool active{true};
 
   [[nodiscard]] auto displayName() const -> std::string {
     auto result{title};
@@ -225,6 +232,9 @@ struct PersonRecord {
       if (not part.empty()) {
         result += std::format("  ·  {}", part);
       }
+    }
+    if (not active) {
+      result += "  ·  inactive";
     }
     for (const auto &trait: traits) {
       const auto preferred{std::find(preferredTraits.begin(), preferredTraits.end(), trait) != preferredTraits.end()};
@@ -404,6 +414,15 @@ struct Dialog {
       .padding = 1,
     }
   },
+  identityRow_{
+    body_, RectangleDefault,
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::stretch, LayoutSize::fit},
+      .alignments = {jwezel::ui::LayoutAlign::stretch, jwezel::ui::LayoutAlign::center},
+      .spacing = 1,
+    }
+  },
   identityHeader_{
     window_, Text{"PERSONAL  /  BIRTH DATE: YYYY-MM-DD", RgbBlue5, RgbNone, bold}
   },
@@ -463,6 +482,7 @@ struct Dialog {
   }},
   notes_{body_, 1, true},
   notesField_{window_, notes_.labels, notes_.editors},
+  active_{window_, Text{"Active"}, true},
   footer_{
     body_, RectangleDefault,
     BoxLayout{
@@ -479,18 +499,21 @@ struct Dialog {
   reject_{[done] {done(false, {});}, {Key::Escape, '\x03'}}
   // Ctrl-C comes as a key as well, the terminal is in raw mode
   {
+    identityRow_.add(identityHeader_);
+    identityRow_.add(active_);
     traitsRow_.add(traitsLabel_);
     traitsRow_.add(traits_);
     footer_.add(hint_);
     footer_.add(ok_);
     footer_.add(cancel_);
+    body_.remove(identityRow_);
     body_.remove(personal_.layout);
     body_.remove(traitsRow_);
     body_.remove(contact_.layout);
     body_.remove(address_.layout);
     body_.remove(notes_.layout);
     body_.remove(footer_);
-    body_.add(identityHeader_);
+    body_.add(identityRow_);
     body_.add(personal_.layout);
     body_.add(traitsRow_);
     body_.add(contactHeader_);
@@ -500,8 +523,10 @@ struct Dialog {
     body_.add(notes_.layout);
     body_.add(footer_);
     traitsLabel_.verticalAlignment(ContentAlignment::center);
+    // Tab: the header checkbox follows the first field so it is reached early, then the field creation order follows.
+    window_.tabOrder(title_.input, active_);
     // Enter and Escape are actions of the whole window. Line edits leave Enter for the default action; the notes
-    // field consumes it as a newline. The buttons trigger the same actions, and Tab follows field creation order.
+    // field consumes it as a newline. The buttons trigger the same actions, and Tab follows the order set above.
     window_.add(accept_);
     window_.add(reject_);
     ok_.add(accept_);
@@ -552,11 +577,13 @@ struct Dialog {
       .traits = std::move(traits),
       .preferredTraits = std::move(preferredTraits),
       .notes = notesField_.value(),
+      .active = active_.checked(),
     };
   }
 
   Window window_;
   VerticalBox body_;
+  HorizontalBox identityRow_;
   Label identityHeader_;
   FieldPair personal_;
   ChoiceField title_;
@@ -586,6 +613,7 @@ struct Dialog {
   ChoiceField country_;
   FieldColumn notes_;
   NotesField notesField_;
+  Checkbox active_;
   HorizontalBox footer_;
   Label hint_;
   Button ok_;

@@ -257,7 +257,7 @@ TEST_CASE("UI style") {
   }
   SUBCASE("The default colors do not say anything, except what is needed to see anything") {
     const auto &colors{defaultColorStyle()};
-    for (const auto *role: {"label", "button", "input", "dropdown", "popup"}) {
+    for (const auto *role: {"label", "button", "checkbox", "input", "dropdown", "popup"}) {
       INFO("Role: ", role);
       CHECK_NE(colors.find(role), nullptr);
       CHECK_EQ(colors[role], CharAttributes{});
@@ -265,8 +265,16 @@ TEST_CASE("UI style") {
     CHECK_EQ(colors["popup.highlight"].attr, reverse);
     CHECK_EQ(colors["popup.highlight"].fg, RgbNone);
     CHECK_EQ(colors["popup.highlight"].bg, RgbNone);
-    // the widget that gets the keyboard input is tinted; a pressed button and an open drop down have it
-    for (const auto *role: {"input.focus", "button.focus", "button.active", "dropdown.focus", "dropdown.active"}) {
+    // the widget that gets the keyboard input is tinted; a pressed button or checkbox and an open drop down have it
+    for (const auto *role: {
+      "input.focus",
+      "button.focus",
+      "button.active",
+      "checkbox.focus",
+      "checkbox.active",
+      "dropdown.focus",
+      "dropdown.active"
+    }) {
       INFO("Role: ", role);
       CHECK_EQ(colors[role].fg, RgbNone);
       CHECK_EQ(colors[role].bg, RgbGray5);

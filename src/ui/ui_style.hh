@@ -42,6 +42,13 @@ struct ScrollBarGlyphs {
   std::string_view thumb; ///< Glyph drawn on the thumb
 };
 
+///
+/// Glyphs of a checkbox
+struct CheckboxGlyphs {
+  std::string_view unchecked{"[ ]"}; ///< Checkbox glyph when unchecked.
+  std::string_view checked{"[✓]"};  ///< Checkbox glyph when checked.
+};
+
 /// Glyphs by widget state
 using BracketsByState = std::array<Brackets, WidgetStates>;
 
@@ -87,6 +94,7 @@ struct UiStyle {
   PopupPlacement popupPlacement{PopupPlacement::inside}; ///< Where a popup of a choice control opens.
   ScrollBarGlyphs scrollBarVertical{"│", "█"}; ///< Glyphs of a vertical scrollbar.
   ScrollBarGlyphs scrollBarHorizontal{"─", "█"}; ///< Glyphs of a horizontal scrollbar.
+  CheckboxGlyphs checkbox{}; ///< Checkbox glyphs.
 };
 
 ///
@@ -99,6 +107,8 @@ auto defaultUiStyle() -> const UiStyle &;
 /// Color roles by widget state; a missing state-specific role falls back to the normal role.
 /// Button color roles in `WidgetState` order.
 inline constexpr std::array<std::string_view, WidgetStates> buttonRoles{"button", "button.focus", "button.active"};
+/// Checkbox color roles in `WidgetState` order.
+inline constexpr std::array<std::string_view, WidgetStates> checkboxRoles{"checkbox", "checkbox.focus", "checkbox.active"};
 /// Text-input color roles in `WidgetState` order.
 inline constexpr std::array<std::string_view, WidgetStates> inputRoles{"input", "input.focus", "input.active"};
 /// Drop-down color roles in `WidgetState` order.

@@ -64,8 +64,13 @@ uses its host window's background. Passing `jwezel::Space` explicitly instead us
 
 The terminal decodes keys and mouse input into typed events. The focused window routes input to the focused widget.
 Input handlers return whether they handled the event; handled input does not continue to other handlers. Widget events
-such as `PressEvent`, `SelectEvent`, and `AcceptEvent` are notifications: every registered handler for that typed event
-is called.
+such as `PressEvent`, `SelectEvent`, `ToggleEvent`, and `AcceptEvent` are notifications: every registered handler for
+that typed event is called.
+
+`Checkbox` is a focusable field with a glyph and caption. Space, Enter, or a left click toggles it; user toggles
+emit `ToggleEvent` with the new `checked()` state and trigger the widget's actions. `checked(bool)` and `caption()`
+change the field programmatically without emitting an event. Its glyphs come from `UiStyle::checkbox` and its state
+colors from `checkboxRoles`.
 
 An `Action` is an operation with optional keyboard shortcuts. It may be hosted by a window or widget and may also be
 triggered by a visible control, so keyboard and mouse operation can share one behavior. Its lifetime remains the

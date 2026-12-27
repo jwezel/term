@@ -29,7 +29,7 @@ Keyboard and mouse input is decoded by `Keyboard` and read by `Terminal`. The te
 terminal window, whose `ui::Window` root routes it to the widget at the display position or to the focused widget. A
 handler that returns `true` consumes an input event. When input is not consumed, `ui::Window` and widget `Action`s can
 trigger shortcuts such as Enter and Escape. Typed widget events are emitted separately for observers of actions such as
-a button press or text acceptance.
+a button press, a checkbox toggle, or text acceptance.
 
 A terminal window can be transient to another one: the transient never takes the terminal focus, and while its owner
 has the focus the terminal routes input that lands on the transient to it. This is how a popup's terminal window
