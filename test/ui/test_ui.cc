@@ -6,6 +6,7 @@
 #include "ui/decoration.hh"
 #include "ui/frame.hh"
 #include "ui/group_box.hh"
+#include "ui/grid.hh"
 #include "ui/drop_down.hh"
 #include "ui/horizontal_box.hh"
 #include "ui/label.hh"
@@ -319,6 +320,152 @@ TEST_CASE("UI Window") {
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 5, 10}));
       CHECK_EQ(w3.bounds(), (Rectangle{6, 0, 12, 10}));
       CHECK_EQ(w4.bounds(), (Rectangle{13, 0, 18, 10}));
+    }
+
+    SUBCASE("Grid layout") {
+      auto grid{jwezel::ui::Grid(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::GridLayout{.columns = 2})};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w5{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      grid.add(w5);
+      CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 9, 5}));
+      CHECK_EQ(w3.bounds(), (Rectangle{9, 0, 18, 5}));
+      CHECK_EQ(w4.bounds(), (Rectangle{0, 5, 9, 10}));
+      CHECK_EQ(w5.bounds(), (Rectangle{9, 5, 18, 10}));
+    }
+
+    SUBCASE("Grid incomplete last row and remove") {
+      auto grid{jwezel::ui::Grid(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::GridLayout{.columns = 2})};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 9, 5}));
+      CHECK_EQ(w3.bounds(), (Rectangle{9, 0, 18, 5}));
+      CHECK_EQ(w4.bounds(), (Rectangle{0, 5, 9, 10}));
+      grid.remove(w2);
+      CHECK_EQ(w3.bounds(), (Rectangle{0, 0, 9, 10}));
+      CHECK_EQ(w4.bounds(), (Rectangle{9, 0, 18, 10}));
+    }
+
+    SUBCASE("Grid column-major order") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 9},
+          jwezel::ui::GridLayout{.columns = 2, .order = jwezel::ui::GridOrder::columnMajor}
+        )
+      };
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w5{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w6{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      grid.add(w5);
+      grid.add(w6);
+      // 3 rows: 9 / 3 = 3 rows high, 18 / 2 = 9 columns wide; five children fill column 0 first
+      CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 9, 3}));
+      CHECK_EQ(w3.bounds(), (Rectangle{0, 3, 9, 6}));
+      CHECK_EQ(w4.bounds(), (Rectangle{0, 6, 9, 9}));
+      CHECK_EQ(w5.bounds(), (Rectangle{9, 0, 18, 3}));
+      CHECK_EQ(w6.bounds(), (Rectangle{9, 3, 18, 6}));
+    }
+
+    SUBCASE("Grid column-major preferred size") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 10},
+          jwezel::ui::GridLayout{.columns = 2, .order = jwezel::ui::GridOrder::columnMajor}
+        )
+      };
+      auto longLabel{jwezel::ui::Label(w1, Text{"VeryLong"})};
+      auto world{jwezel::ui::Label(w1, Text{"World"})};
+      auto shortLabel{jwezel::ui::Label(w1, Text{"A"})};
+      grid.add(longLabel);
+      grid.add(world);
+      grid.add(shortLabel);
+      // Column-major: column 0 has VeryLong (8) and World (5); column 1 has A (1); preferred width is 8 + 1 = 9.
+      CHECK_EQ(grid.preferredSize(), (Vector{9, 2}));
+    }
+
+    SUBCASE("Grid weights") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 8},
+          jwezel::ui::GridLayout{.columns = 2, .columnWeights = {1., 2.}, .rowWeights = {1., 3.}}
+        )
+      };
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w5{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      grid.add(w5);
+      CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 6, 2}));
+      CHECK_EQ(w3.bounds(), (Rectangle{6, 0, 18, 2}));
+      CHECK_EQ(w4.bounds(), (Rectangle{0, 2, 6, 8}));
+      CHECK_EQ(w5.bounds(), (Rectangle{6, 2, 18, 8}));
+    }
+
+    SUBCASE("Grid spacing and padding") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 10},
+          jwezel::ui::GridLayout{.columns = 2, .columnSpacing = 2, .rowSpacing = 2, .padding = 1}
+        )
+      };
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      auto w5{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      grid.add(w2);
+      grid.add(w3);
+      grid.add(w4);
+      grid.add(w5);
+      CHECK_EQ(w2.bounds(), (Rectangle{1, 1, 8, 4}));
+      CHECK_EQ(w3.bounds(), (Rectangle{10, 1, 17, 4}));
+      CHECK_EQ(w4.bounds(), (Rectangle{1, 6, 8, 9}));
+      CHECK_EQ(w5.bounds(), (Rectangle{10, 6, 17, 9}));
+    }
+
+    SUBCASE("Grid preferred size and validation") {
+      auto grid{
+        jwezel::ui::Grid(
+          w1, Rectangle{0, 0, 18, 10},
+          jwezel::ui::GridLayout{.columns = 2, .columnSpacing = 1, .rowSpacing = 1, .padding = 1}
+        )
+      };
+      auto hello{jwezel::ui::Label(w1, Text{"Hello"})};
+      auto world{jwezel::ui::Label(w1, Text{"World"})};
+      auto shortLabel{jwezel::ui::Label(w1, Text{"A"})};
+      grid.add(hello);
+      grid.add(world);
+      grid.add(shortLabel);
+      CHECK_EQ(grid.preferredSize(), (Vector{13, 5}));
+      auto invalid{jwezel::ui::GridLayout{.columns = 0}};
+      CHECK_THROWS_AS(
+        jwezel::ui::Grid(w1, Rectangle{0, 0, 18, 10}, invalid),
+        std::invalid_argument
+      );
+    }
+
+    SUBCASE("Grid skips unchanged children") {
+      auto grid{jwezel::ui::Grid(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::GridLayout{.columns = 2})};
+      CountingElement child{Rectangle{0, 0, 18, 10}};
+      grid.add(child);
+      CHECK_EQ(child.moves, 1);
+      grid.layout();
+      CHECK_EQ(child.moves, 1);
     }
 
     SUBCASE("Group box drawing") {
