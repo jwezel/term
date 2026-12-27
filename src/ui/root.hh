@@ -2,7 +2,7 @@
 
 #include "action.hh"
 #include "color_style.hh"
-#include "container.hh"
+#include "surface_host.hh"
 #include "ui_style.hh"
 
 #include <term/geometry.hh>
@@ -10,6 +10,8 @@
 #include <term/mouse_capture.hh>
 #include <term/window.hh>
 
+#include <functional>
+#include <utility>
 #include <vector>
 
 namespace jwezel::ui {
@@ -17,12 +19,18 @@ namespace jwezel::ui {
 struct Widget;
 
 ///
-/// Root of a tree of UI elements, shown in a window
+/// Root of a UI shown in a window, and host of the window's content Surface
 ///
 /// The window it is shown in is its host, which can be any window: one that is
 /// derived from (see `ui::Window`) or an existing one, like the terminal's
-/// desktop. A root is a normal container, so a small application can place its
-/// UI right on the desktop and do without windows.
+/// desktop. A root is a surface host, not a container: widgets attach directly to
+/// the content surface, and an application can place its UI right on the desktop
+/// and do without windows.
+///
+/// Widgets are created with the root (or another `SurfaceHost`) as their host;
+/// optional layout containers (like `Box`) only arrange widgets and never host
+/// surfaces, provide root/context, or participate in lifetime. All elements are
+/// owned by whoever created them and must be destroyed before the root.
 ///
 /// The root keeps track of the focused widget and its caret, hands the input
 /// of the host window to the right widgets and lets the host window claim the
@@ -40,7 +48,7 @@ struct Widget;
 /// its frame. The root always follows the size and position of the host window: when it
 /// changes, the elements are laid out again. Elements that were created
 /// without an area fill the content area of the root, the others keep their area.
-struct Root: Container, InputHandler, ActionHost {
+struct Root: SurfaceHost, InputHandler, ActionHost {
   ///
   /// Create a UI root hosted by an existing terminal window.
   /// @param host Window that supplies input, geometry, and the underlying display surface; it must outlive the root.
@@ -90,6 +98,14 @@ struct Root: Container, InputHandler, ActionHost {
 
   [[nodiscard]] auto root() -> Root * override {return this;}
 
+  [[nodiscard]] auto surface() -> jwezel::Surface & override;
+
+  [[nodiscard]] auto surfaceOrigin() const -> Vector override {return contentOrigin();}
+
+  [[nodiscard]] auto contentArea() const -> Rectangle override {return content();}
+
+  [[nodiscard]] auto displayPosition(const Vector &surfacePosition) const -> Vector override;
+
   ///
   /// Get the device the elements of this root are drawn into
   ///
@@ -128,7 +144,16 @@ struct Root: Container, InputHandler, ActionHost {
   /// calls this, so a layout or an explicit move can grow the window it is in.
   ///
   /// @param[in]  area  The area, relative to the content
-  virtual void ensure(const Rectangle &area);
+  virtual void ensure(const Rectangle &area) override;
+
+  /// Called once after a widget attaches to this host.
+  void widgetAttached(Widget &widget) override;
+
+  /// Register a callback invoked after the root content geometry is laid out.
+  auto addGeometryListener(GeometryListener listener) -> int override;
+
+  /// Remove a geometry callback registered with addGeometryListener.
+  void removeGeometryListener(int listener) override;
 
   ///
   /// Whether any part of the widget shows on the display
@@ -141,11 +166,8 @@ struct Root: Container, InputHandler, ActionHost {
   /// @return     Whether any part of the widget is visible
   [[nodiscard]] auto visible(const Widget &widget) const -> bool;
 
-  auto add(Element &child) -> Container & override;
-
-  // A root hosts actions as well as it contains elements: both names have to stay reachable
+  // A root hosts actions as well as widgets: action names stay reachable
   using ActionHost::add;
-  using Container::remove;
   using ActionHost::remove;
 
   ///
@@ -196,13 +218,13 @@ struct Root: Container, InputHandler, ActionHost {
   ///
   /// Move the host window on the display; the elements keep their areas
   /// relative to it and follow
-  void move(const Rectangle &area) override;
+  void move(const Rectangle &area);
 
   ///
   /// Place all elements again, relative to the host window as it is now
   void layout();
 
-  [[nodiscard]] auto bounds() -> Rectangle override {return host_.area();}
+  [[nodiscard]] auto bounds() -> Rectangle {return host_.area();}
 
   /// Route an input event to the appropriate widget or action.
   auto handleEvent(const Event &event) -> bool override;
@@ -222,6 +244,8 @@ struct Root: Container, InputHandler, ActionHost {
   jwezel::Window &host_;
   const ColorStyle *colors_;  // weak reference, nullptr for the default
   const UiStyle *style_;      // weak reference, nullptr for the default
+  std::vector<std::pair<int, GeometryListener>> geometryListeners_; // callbacks for optional layout helpers
+  int nextGeometryListener_{1};
   Widget *focus_{}; // weak reference to the focused widget
   Widget *grab_{};  // weak reference to the widget that got the mouse press that is still going on
   MouseCapture capture_;

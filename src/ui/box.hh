@@ -8,6 +8,8 @@
 
 namespace jwezel::ui {
 
+struct SurfaceHost;
+
 /// How a box sizes a child along its main axis.
 enum class LayoutSize: u1 {
   stretch, ///< The child gets a share of the room, according to its weight
@@ -44,16 +46,27 @@ enum class Orientation {
   vertical    ///< Top to bottom; height is the main axis.
 };
 
-/// Container that arranges children along one axis.
+/// Optional layout container that arranges children along one axis.
 ///
-/// Children are laid out in insertion order. Stretch children divide remaining main-axis space by weight; fit
-/// children request their preferred size. If fit children exceed the available space, earlier children receive
-/// space first. A child's preferred size also controls its cross-axis size when alignment is not `stretch`.
+/// A Box never hosts widgets or provides a Surface/root context: widgets are constructed with their SurfaceHost and
+/// added with `add()`. Children are laid out in insertion order. Stretch children divide remaining main-axis space
+/// by weight; fit children request their preferred size. If fit children exceed the available space, earlier
+/// children receive space first. A child's preferred size also controls its cross-axis size when alignment is not
+/// `stretch`. All widgets and nested boxes added to a root-level box must be attached to the same SurfaceHost; a
+/// layout assigns areas in that host's coordinate space and does not translate between hosts.
 struct Box: Container {
 
-  /// Create a box that arranges children in the requested orientation.
-  /// @param parent Parent container; it must outlive the box.
-  /// @param area The box area relative to its root, or `RectangleDefault` for parent-managed sizing.
+  /// Create a root-level optional layout helper; it subscribes to the host's geometry while it has no layout parent
+  /// and never becomes a widget host. Once added to another layout container, that parent owns its area.
+  /// @param host Surface host whose content area and geometry drive this layout; it must outlive this box.
+  /// @param area The box area relative to the host content, or `RectangleDefault` to fill the host content.
+  /// @param layout Per-child sizing/alignment plus spacing and padding.
+  /// @param orientation Horizontal or vertical arrangement.
+  Box(SurfaceHost &host, const Rectangle &area, const BoxLayout &layout, Orientation orientation);
+
+  /// Create a nested layout box managed by another layout container.
+  /// @param parent Parent layout container; it must outlive this box.
+  /// @param area The box area, usually `RectangleDefault` for parent-managed sizing.
   /// @param layout Per-child sizing/alignment plus spacing and padding.
   /// @param orientation Horizontal or vertical arrangement.
   Box(Container &parent, const Rectangle &area, const BoxLayout &layout, Orientation orientation);
@@ -66,7 +79,7 @@ struct Box: Container {
 
   auto operator=(Box &&) -> Box & = delete;
 
-  ~Box() override = default;
+  ~Box() override;
 
   auto add(Element &child) -> Container & override;
 
@@ -106,6 +119,8 @@ struct Box: Container {
   Rectangle area_;
   BoxLayout layout_;
   Orientation orientation_;
+  SurfaceHost *host_{}; // weak reference; null for nested boxes
+  int geometryListener_{0};
   std::vector<Element *> ordered_; // weak references, in addition order
 };
 

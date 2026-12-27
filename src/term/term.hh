@@ -78,13 +78,18 @@ struct Terminal: Surface, TerminalInterface {
   ///
   /// Get event
   ///
+  /// This reads and decodes an input event without dispatching it or presenting the display. A manual loop that uses
+  /// `event()` instead of `runEvent()` or `run()` must call `display().flush()` after each turn.
+  ///
   /// @return     Event
   [[nodiscard]] auto event() -> Event;
 
+  ///
+  /// Read and dispatch one input event, then present the display
   void runEvent();
 
   ///
-  /// Start the event loop
+  /// Start the event loop and present the initial UI
   void start();
 
   ///

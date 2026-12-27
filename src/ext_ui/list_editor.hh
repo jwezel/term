@@ -54,10 +54,10 @@ struct ListEditor: HorizontalBox {
 
   /// Create an editor with available choices and optional initial selections.
   ///
-  /// @param parent Parent container; it must outlive this editor.
+  /// @param host Host Surface and root context; it must outlive this editor.
   /// @param choices Available values.
   /// @param selected Values selected initially; unknown values are ignored.
-  ListEditor(Container &parent, std::vector<Text> choices = {}, std::vector<Text> selected = {});
+  ListEditor(SurfaceHost &host, std::vector<Text> choices = {}, std::vector<Text> selected = {});
 
   ListEditor(const ListEditor &) = delete;
   ListEditor(ListEditor &&) = delete;

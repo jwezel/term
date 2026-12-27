@@ -14,7 +14,8 @@ namespace jwezel {
 /// Renders cell updates and controls cursor, mouse-reporting, and screen state on a terminal device.
 ///
 /// This is the library's terminal-output boundary. Higher layers submit text updates and do not emit terminal
-/// control sequences themselves.
+/// control sequences themselves. `update` writes only the logical screen; `flush` presents the difference from the
+/// last presented screen to the terminal, restoring the requested caret.
 struct Display: Device {
   /// Amount of mouse input reported by a terminal.
   enum class MouseMode: u1 {
@@ -71,6 +72,8 @@ struct Display: Device {
 
   ///
   /// Destroy Display
+  ///
+  /// Presents any pending screen changes, then restores cursor, colors, attributes, and screen state.
   ~Display() override;
 
   ///
@@ -101,8 +104,8 @@ struct Display: Device {
   ///
   /// Set the caret
   ///
-  /// The caret is the hardware cursor, parked at the given position and shown
-  /// after every update; without a caret the cursor is hidden.
+  /// The caret is the hardware cursor, recorded here and applied by `flush()`: the cursor is parked at the given
+  /// position and shown, or hidden when there is no caret.
   ///
   /// @param[in]  position  Position relative to the display, or nothing to hide
   void caret(const std::optional<Vector> &position);
@@ -128,17 +131,30 @@ struct Display: Device {
   void attributes(const Attributes &attributes);
 
   ///
-  /// Write text to screen
+  /// Write text to the logical screen
+  ///
+  /// The text is staged in the logical screen and presented by `flush()`.
   ///
   /// @param[in]  position  The position
   /// @param[in]  text      The text
   void update(const Vector &position, const Text &text);
 
   ///
-  /// Update screen
+  /// Update the logical screen
+  ///
+  /// The updates are staged in the logical screen and presented by `flush()`.
   ///
   /// @param[in]  updates  The updates
   void update(const Updates &updates) override;
+
+  ///
+  /// Present pending screen changes on the terminal
+  ///
+  /// Writes the difference between the logical screen and the last presented screen once, hiding the cursor while
+  /// painting and restoring the requested caret afterward. Calling it with no pending cell changes and an unchanged
+  /// caret emits nothing.
+  ///
+  void flush();
 
   ///
   /// Get terminal size
@@ -174,6 +190,12 @@ struct Display: Device {
   [[nodiscard]] auto text() const {return text_;}
 
   private:
+  void applyUpdate(const Vector &position, const Text &text);
+
+  void writeCells(const Vector &position, const Text &text);
+
+  void applyCaret();
+
   ///
   /// Switch to the screen and get the cursor position
   auto enter(const Vector &position) -> Vector;
@@ -194,7 +216,8 @@ struct Display: Device {
   Attributes attributes_;             //< Current character attributes
   Vector position_;                   //< Display position
   Vector maxSize_;                    //< Maximum display size
-  Text text_;                         //< Display text
+  Text text_;                         //< Logical screen
+  Text presented_{};                  //< Screen currently written to the terminal
 };
 
 } // namespace jwezel

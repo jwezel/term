@@ -15,8 +15,8 @@ auto limit(ListIndex index, const std::vector<Text> &items) -> ListIndex {
 
 } // namespace
 
-DropDown::DropDown(Container &parent, const Rectangle &area, const std::vector<Text> &items, ListIndex selected, const Char &background):
-PopupChoice{parent, area, background},
+DropDown::DropDown(SurfaceHost &host, const Rectangle &area, const std::vector<Text> &items, ListIndex selected, const Char &background):
+PopupChoice{host, area, background},
 items_{items},
 selected_{limit(selected, items)}
 {
@@ -24,8 +24,8 @@ selected_{limit(selected, items)}
   layoutChanged();
 }
 
-DropDown::DropDown(Container &parent, const std::vector<Text> &items, ListIndex selected, const Char &background):
-PopupChoice{parent, background},
+DropDown::DropDown(SurfaceHost &host, const std::vector<Text> &items, ListIndex selected, const Char &background):
+PopupChoice{host, background},
 items_{items},
 selected_{limit(selected, items)}
 {

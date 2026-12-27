@@ -203,6 +203,7 @@ TEST_CASE("Display on the main screen scrolls the terminal to make room") {
     CHECK_EQ(display.size(), Vector{8, 6});
     terminal.clear();
     display.update(Vector{0, 0}, Text{"a"});
+    display.flush();
     CHECK_NE(terminal.written().find("\x1b[15;3H"), std::string::npos); // the first cell is on the line 14 now
     SUBCASE("Mouse reports are relative to the display where it is now") {
       terminal.feed("\x1b[<0;5;16M"); // column 5, line 16 of the terminal
@@ -314,6 +315,133 @@ TEST_CASE("Display on the alternate screen") {
     }
     CHECK_EQ(terminal.written().find("1049"), std::string::npos);
   }
+}
+
+TEST_CASE("Display deferred presentation") {
+  const std::string replies{"\x1b[5;5R\x1b[5;5R\x1b[20;10R"};
+  FakeTerminal terminal{replies};
+  Keyboard keyboard{terminal.input()};
+  Display display{
+    keyboard,
+    terminal.output(),
+    Vector{0, 0},
+    Vector{10, 4},
+    Vector{10, 4},
+    Display::Screen::alternate
+  };
+  terminal.clear();
+
+  SUBCASE("Updates are deferred until flush and coalesced") {
+    display.update(Vector{0, 0}, Text{"a"});
+    display.update(Vector{0, 0}, Text{"bc"});
+    display.update(Vector{0, 0}, Text{"d"});
+    CHECK_EQ(terminal.written(), "");
+    CHECK_EQ(display.text().data[0][0].rune, U'd');
+    display.flush();
+    const auto written{terminal.written()};
+    CHECK_NE(written, "");
+    CHECK_EQ(written.find('a'), std::string::npos);
+    CHECK_EQ(written.find('b'), std::string::npos);
+    CHECK_NE(written.find('d'), std::string::npos);
+    CHECK_NE(written.find('c'), std::string::npos);
+    terminal.clear();
+    display.flush();
+    CHECK_EQ(terminal.written(), "");
+  }
+
+  SUBCASE("Caret changes are deferred until flush") {
+    display.update(Vector{0, 0}, Text{"abc"});
+    display.caret(Vector{2, 0});
+    CHECK_EQ(terminal.written(), "");
+    CHECK_EQ(display.caret(), Vector{2, 0});
+    display.flush();
+    CHECK_NE(terminal.written(), "");
+    CHECK_EQ(display.caret(), Vector{2, 0});
+    terminal.clear();
+    display.update(Vector{0, 0}, Text{"xyz"});
+    display.caret(Vector{1, 0});
+    CHECK_EQ(terminal.written(), "");
+    display.flush();
+    CHECK_NE(terminal.written(), "");
+    CHECK_EQ(display.caret(), Vector{1, 0});
+  }
+
+  SUBCASE("Updates overload is deferred and coalesced") {
+    const auto updates{
+      jwezel::Updates{
+        jwezel::Update{Vector{0, 0}, Text{"a"}},
+        jwezel::Update{Vector{0, 0}, Text{"z"}}
+      }
+    };
+    display.update(updates);
+    CHECK_EQ(terminal.written(), "");
+    CHECK_EQ(display.text().data[0][0].rune, U'z');
+    display.flush();
+    CHECK_NE(terminal.written(), "");
+    CHECK_EQ(terminal.written().find('a'), std::string::npos);
+    CHECK_NE(terminal.written().find('z'), std::string::npos);
+  }
+
+  SUBCASE("Caret-only flush moves the hardware cursor") {
+    display.update(Vector{0, 0}, Text{"abc"});
+    display.flush();
+    terminal.clear();
+    display.caret(Vector{1, 0});
+    CHECK_EQ(terminal.written(), "");
+    display.flush();
+    CHECK_EQ(terminal.written(), "\x1b[1;2H\x1b[?25h");
+    terminal.clear();
+    display.flush();
+    CHECK_EQ(terminal.written(), "");
+    display.caret(std::nullopt);
+    CHECK_EQ(terminal.written(), "");
+    display.flush();
+    CHECK_EQ(terminal.written(), "\x1b[?25l");
+  }
+
+  SUBCASE("Resize preserves pending updates until flush") {
+    display.update(Vector{0, 0}, Text{"g"});
+    display.resize(Vector{8, 2});
+    CHECK_EQ(terminal.written(), "");
+    display.flush();
+    CHECK_NE(terminal.written(), "");
+    CHECK_NE(terminal.written().find('g'), std::string::npos);
+    CHECK_EQ(display.size(), Vector{8, 2});
+  }
+}
+
+TEST_CASE("Display destructor presents pending changes") {
+  const std::string replies{"\x1b[5;5R\x1b[5;5R\x1b[20;10R"};
+  FakeTerminal terminal{replies};
+  Keyboard keyboard{terminal.input()};
+  {
+    Display display{
+      keyboard,
+      terminal.output(),
+      Vector{0, 0},
+      Vector{10, 4},
+      Vector{10, 4},
+      Display::Screen::alternate
+    };
+    terminal.clear();
+    display.update(Vector{0, 0}, Text{"d"});
+    CHECK_EQ(terminal.written(), "");
+  }
+  CHECK_NE(terminal.written(), "");
+  CHECK_NE(terminal.written().find('d'), std::string::npos);
+}
+
+TEST_CASE("Main screen keeps pending updates across resize") {
+  FakeTerminal terminal{"\x1b[18;3R\x1b[18;3R\x1b[20;10R"};
+  Keyboard keyboard{terminal.input()};
+  Display display{keyboard, terminal.output()};
+  display.resize(Vector{8, 3});
+  terminal.clear();
+  display.update(Vector{0, 0}, Text{"a"});
+  display.resize(Vector{8, 6});
+  display.flush();
+  CHECK_NE(terminal.written().find('a'), std::string::npos);
+  CHECK_EQ(display.text().data[0][0].rune, U'a');
 }
 
 // NOLINTEND(readability-magic-numbers)

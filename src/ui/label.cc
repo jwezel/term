@@ -5,8 +5,8 @@
 
 namespace jwezel::ui {
 
-Label::Label(Container &parent, const Rectangle &area, const Text &text, const Char &background):
-Widget{area, background, parent},
+Label::Label(SurfaceHost &host, const Rectangle &area, const Text &text, const Char &background):
+Widget{area, background, host},
 text_{text}
 {
   focusPolicy(FocusPolicy::none);
@@ -14,8 +14,8 @@ text_{text}
   layoutChanged(); // the text is what the label prefers to be
 }
 
-Label::Label(Container &parent, const Text &text, const Char &background):
-Widget{RectangleDefault, background, parent},
+Label::Label(SurfaceHost &host, const Text &text, const Char &background):
+Widget{RectangleDefault, background, host},
 text_{text}
 {
   focusPolicy(FocusPolicy::none);
@@ -56,8 +56,8 @@ auto Label::preferredSize() -> Vector {
     size.x() = std::max(size.x(), toDim(lastLineWidth + Text{uiStyle().labelSuffix}.width()));
     size.y() = std::max(size.y(), toDim(line + Text{uiStyle().labelSuffix}.height()));
   }
-  const auto *labelBox{dynamic_cast<const Box *>(parent())};
-  const auto *buddyBox{buddy_? dynamic_cast<const Box *>(buddy_->parent()): nullptr};
+  const auto *labelBox{dynamic_cast<const Box *>(layoutParent())};
+  const auto *buddyBox{buddy_? dynamic_cast<const Box *>(buddy_->layoutParent()): nullptr};
   if (buddy_ and labelBox and buddyBox and labelBox != buddyBox and labelBox->orientation() == buddyBox->orientation()) {
     const auto buddySize{buddy_->preferredSize()};
     if (labelBox->orientation() == Orientation::vertical) {

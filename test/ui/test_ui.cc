@@ -140,6 +140,20 @@ auto framed(const Vector &size, const Text &title, bool inactive = false) -> Tex
   return result;
 }
 
+struct CountingElement: jwezel::ui::Element {
+  explicit CountingElement(Rectangle area): area_{area} {}
+
+  void move(const Rectangle &area) override {
+    ++moves;
+    area_ = area;
+  }
+
+  [[nodiscard]] auto bounds() -> Rectangle override {return area_;}
+
+  Rectangle area_;
+  int moves{0};
+};
+
 } // namespace
 
 TEST_CASE("UI Window") {
@@ -224,18 +238,24 @@ TEST_CASE("UI Window") {
     }
     SUBCASE("Vertical box") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 18, 10})};
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 18, 3}));
       CHECK_EQ(w3.bounds(), (Rectangle{0, 3, 18, 7}));
       CHECK_EQ(w4.bounds(), (Rectangle{0, 7, 18, 10}));
     }
     SUBCASE("Vertical spacing") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::BoxLayout{.spacing = 1})};
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 18, 3}));
       CHECK_EQ(w3.bounds(), (Rectangle{0, 4, 18, 6}));
       CHECK_EQ(w4.bounds(), (Rectangle{0, 7, 18, 10}));
@@ -244,36 +264,48 @@ TEST_CASE("UI Window") {
       auto box{
         jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::BoxLayout{.spacing = 1, .padding = 1})
       };
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{1, 1, 17, 3}));
       CHECK_EQ(w3.bounds(), (Rectangle{1, 4, 17, 6}));
       CHECK_EQ(w4.bounds(), (Rectangle{1, 7, 17, 9}));
     }
     SUBCASE("Vertical weights") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::BoxLayout{.weights = {1, 2, 3}})};
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 18, 2}));
       CHECK_EQ(w3.bounds(), (Rectangle{0, 2, 18, 5}));
       CHECK_EQ(w4.bounds(), (Rectangle{0, 5, 18, 10}));
     }
     SUBCASE("Horizontal box") {
       auto box{jwezel::ui::HorizontalBox(w1, Rectangle{0, 0, 18, 10})};
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 6, 10}));
       CHECK_EQ(w3.bounds(), (Rectangle{6, 0, 12, 10}));
       CHECK_EQ(w4.bounds(), (Rectangle{12, 0, 18, 10}));
     }
     SUBCASE("Horizontal spacing") {
       auto box{jwezel::ui::HorizontalBox(w1, Rectangle{0, 0, 18, 10}, jwezel::ui::BoxLayout{.spacing = 1})};
-      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
-      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto w2{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w2);
+      auto w3{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w3);
+      auto w4{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(w4);
       CHECK_EQ(w2.bounds(), (Rectangle{0, 0, 5, 10}));
       CHECK_EQ(w3.bounds(), (Rectangle{6, 0, 12, 10}));
       CHECK_EQ(w4.bounds(), (Rectangle{13, 0, 18, 10}));
@@ -285,8 +317,10 @@ TEST_CASE("UI Window") {
           w1, Rectangle{0, 0, 18, 10}, jwezel::ui::BoxLayout{.sizes = {jwezel::ui::LayoutSize::fit}}
         )
       };
-      auto label{jwezel::ui::Label(box, Text{"Hello"})};
-      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto label{jwezel::ui::Label(w1, Text{"Hello"})};
+      box.add(label);
+      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(rest);
       CHECK_EQ(label.bounds(), (Rectangle{0, 0, 18, 1})); // one row, the height of the text
       CHECK_EQ(rest.bounds(), (Rectangle{0, 1, 18, 10})); // the rest
       CHECK_EQ(term.display().text()[Rectangle{1, 1, 6, 2}], Text{"Hello"});
@@ -305,10 +339,14 @@ TEST_CASE("UI Window") {
             }
           )
         };
-        auto title{jwezel::ui::Label(box2, Text{"T"})};
-        auto note{jwezel::ui::Label(box2, Text{"Note"})};
-        auto top{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box2)};
-        auto bottom{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box2)};
+        auto title{jwezel::ui::Label(w1, Text{"T"})};
+        box2.add(title);
+        auto note{jwezel::ui::Label(w1, Text{"Note"})};
+        box2.add(note);
+        auto top{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+        box2.add(top);
+        auto bottom{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+        box2.add(bottom);
         CHECK_EQ(title.bounds(), (Rectangle{1, 1, 17, 2}));
         CHECK_EQ(note.bounds(), (Rectangle{1, 3, 17, 4}));
         CHECK_EQ(top.bounds(), (Rectangle{1, 5, 17, 6})); // of the three rows that are left, one
@@ -321,8 +359,10 @@ TEST_CASE("UI Window") {
             jwezel::ui::BoxLayout{.sizes = {jwezel::ui::LayoutSize::fit, jwezel::ui::LayoutSize::fit}}
           )
         };
-        auto first{jwezel::ui::Label(box2, Text{"first"})};
-        auto second{jwezel::ui::Label(box2, Text{"second"})};
+        auto first{jwezel::ui::Label(w1, Text{"first"})};
+        box2.add(first);
+        auto second{jwezel::ui::Label(w1, Text{"second"})};
+        box2.add(second);
         CHECK_EQ(first.bounds(), (Rectangle{0, 0, 18, 1}));
         CHECK_EQ(second.bounds(), (Rectangle{0, 1, 18, 1})); // nothing is left
       }
@@ -340,9 +380,12 @@ TEST_CASE("UI Window") {
             }
           )
         };
-        auto middle{jwezel::ui::Label(box2, Text{"Hello"})};
-        auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box2)};
-        auto right{jwezel::ui::Label(box2, Text{"Hi"})};
+        auto middle{jwezel::ui::Label(w1, Text{"Hello"})};
+        box2.add(middle);
+        auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+        box2.add(rest);
+        auto right{jwezel::ui::Label(w1, Text{"Hi"})};
+        box2.add(right);
         CHECK_EQ(middle.bounds(), (Rectangle{6, 0, 11, 1})); // 18 wide, 5 text: 6 to the left
         CHECK_EQ(rest.bounds(), (Rectangle{0, 1, 18, 9}));
         CHECK_EQ(right.bounds(), (Rectangle{16, 9, 18, 10}));
@@ -363,9 +406,12 @@ TEST_CASE("UI Window") {
             }
           )
         };
-        auto left{jwezel::ui::Label(box2, Text{"L"})};
-        auto right{jwezel::ui::Label(box2, Text{"RR"})};
-        auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box2)};
+        auto left{jwezel::ui::Label(w1, Text{"L"})};
+        box2.add(left);
+        auto right{jwezel::ui::Label(w1, Text{"RR"})};
+        box2.add(right);
+        auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+        box2.add(rest);
         CHECK_EQ(left.bounds(), (Rectangle{0, 0, 1, 1}));
         CHECK_EQ(right.bounds(), (Rectangle{1, 9, 3, 10}));
         CHECK_EQ(rest.bounds(), (Rectangle{3, 0, 18, 10}));
@@ -399,8 +445,10 @@ TEST_CASE("UI Window") {
           jwezel::ui::BoxLayout{.sizes = {jwezel::ui::LayoutSize::fit, jwezel::ui::LayoutSize::stretch}}
         )
       };
-      auto entry{jwezel::ui::LineEdit(box, "ab")};
-      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, box)};
+      auto entry{jwezel::ui::LineEdit(w1, "ab")};
+      box.add(entry);
+      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      box.add(rest);
       CHECK_EQ(entry.area(), (Rectangle{2, 2, 5, 12})); // three wide; window-relative (content + insets)
       CHECK_EQ(rest.area(), (Rectangle{5, 2, 20, 12}));
       w1.focus(&entry);
@@ -424,9 +472,12 @@ TEST_CASE("UI Window") {
           jwezel::ui::BoxLayout{.sizes = {jwezel::ui::LayoutSize::fit, jwezel::ui::LayoutSize::fit}}
         )
       };
-      auto a{jwezel::ui::Label(inner, Text{"A"})};
-      auto b{jwezel::ui::Label(inner, Text{"BB"})};
-      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, outer)};
+      auto a{jwezel::ui::Label(w1, Text{"A"})};
+      inner.add(a);
+      auto b{jwezel::ui::Label(w1, Text{"BB"})};
+      inner.add(b);
+      auto rest{jwezel::ui::Widget(jwezel::RectangleDefault, ' '_C, w1)};
+      outer.add(rest);
       CHECK_EQ(inner.preferredSize(), Vector{3, 1});
       CHECK_EQ(inner.bounds(), (Rectangle{1, 1, 19, 2}));
       CHECK_EQ(a.area(), (Rectangle{2, 2, 3, 3})); // window-relative (content + insets)
@@ -438,7 +489,8 @@ TEST_CASE("UI Window") {
       auto label{jwezel::ui::Label(w2, Rectangle{0, 0, 7, 1}, Text{"Hi"})};
       auto own{jwezel::ui::Label(w2, Rectangle{0, 2, 7, 3}, Text{"Hi"}, ' '_C)};
       auto box{jwezel::ui::VerticalBox(w2, Rectangle{0, 4, 7, 8})};
-      auto nested{jwezel::ui::Label(box, Text{"Hi"})};
+      auto nested{jwezel::ui::Label(w2, Text{"Hi"})};
+      box.add(nested);
       CHECK_EQ(label.background(), '#'_C);
       CHECK_EQ(own.background(), ' '_C); // it has one of its own
       CHECK_EQ(nested.background(), '#'_C);
@@ -529,10 +581,14 @@ TEST_CASE("UI Window") {
           }
         )
       };
-      auto firstInput{jwezel::ui::TextArea(editors, "one\ntwo")};
-      auto secondInput{jwezel::ui::LineEdit(editors, "second")};
-      auto firstLabel{jwezel::ui::Label(labels, Text{"First"})};
-      auto secondLabel{jwezel::ui::Label(labels, Text{"Second"})};
+      auto firstInput{jwezel::ui::TextArea(w1, "one\ntwo")};
+      editors.add(firstInput);
+      auto secondInput{jwezel::ui::LineEdit(w1, "second")};
+      editors.add(secondInput);
+      auto firstLabel{jwezel::ui::Label(w1, Text{"First"})};
+      labels.add(firstLabel);
+      auto secondLabel{jwezel::ui::Label(w1, Text{"Second"})};
+      labels.add(secondLabel);
       firstLabel.buddy(firstInput);
       secondLabel.buddy(secondInput);
 
@@ -567,8 +623,10 @@ TEST_CASE("UI Window") {
     }
     SUBCASE("Label in box") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 18, 8})};
-      auto label{jwezel::ui::Label(box, Text{"Hello"})};
-      auto label2{jwezel::ui::Label(box, Text{"World"})};
+      auto label{jwezel::ui::Label(w1, Text{"Hello"})};
+      box.add(label);
+      auto label2{jwezel::ui::Label(w1, Text{"World"})};
+      box.add(label2);
       auto test2{test};
       test2.patch(Text{"Hello"}, Vector{1, 1});
       test2.patch(Text{"World"}, Vector{1, 5});
@@ -838,7 +896,7 @@ TEST_CASE("UI Window") {
       std::ifstream written{outputFilename};
       const std::string output_{std::istreambuf_iterator<char>{written}, {}};
       // Hide, paint X at display (8, 6), show again: the cursor ends up right behind X, at the caret (9, 6)
-      CHECK(output_.ends_with("\x1b[7;10H\x1b[?25l\x1b[7;9HX\x1b[?25h"));
+      CHECK(output_.ends_with("\x1b[?25lX\x1b[?25h"));
     }
     SUBCASE("Click button") {
       bool pressed{false};
@@ -1144,8 +1202,10 @@ TEST_CASE("UI Window") {
     }
     SUBCASE("Box") {
       auto box{jwezel::ui::VerticalBox(desktop, Rectangle{0, 5, 10, 9})};
-      auto top{jwezel::ui::LineEdit(box, "A")};
-      auto bottom{jwezel::ui::LineEdit(box, "B")};
+      auto top{jwezel::ui::LineEdit(desktop, "A")};
+      box.add(top);
+      auto bottom{jwezel::ui::LineEdit(desktop, "B")};
+      box.add(bottom);
       CHECK_EQ(top.bounds(), Rectangle{0, 5, 10, 7});
       CHECK_EQ(bottom.bounds(), Rectangle{0, 7, 10, 9});
       CHECK_EQ(term.display().text()[Rectangle{0, 7, 1, 8}], Text{"B"});
@@ -1179,10 +1239,10 @@ TEST_CASE("UI Window") {
         send("\x1b[<0;4;6m");
         CHECK_EQ(desktop.focus(), &extra);
         CHECK_EQ(term.display().caret(), Vector{5, 5});
-        CHECK_EQ(desktop.children().size(), 3);
+        CHECK_EQ(desktop.tabChain().size(), 3);
       }
       CHECK_EQ(desktop.focus(), nullptr);
-      CHECK_EQ(desktop.children().size(), 2);
+      CHECK_EQ(desktop.tabChain().size(), 2);
       CHECK_FALSE(term.display().caret());
       send("X"); // nowhere to go, must not crash
       send("\x1b[<0;4;6M"); // nor a click where the widget was
@@ -1196,8 +1256,10 @@ TEST_CASE("UI Window") {
     auto &desktop{ui_.desktop()};
     CHECK_EQ(desktop.bounds(), Rectangle{0, 0, 20, 12});
     auto box{jwezel::ui::VerticalBox(desktop, jwezel::RectangleDefault)};
-    auto top{jwezel::ui::LineEdit(box, "A")};
-    auto bottom{jwezel::ui::LineEdit(box, "B")};
+    auto top{jwezel::ui::LineEdit(desktop, "A")};
+    box.add(top);
+    auto bottom{jwezel::ui::LineEdit(desktop, "B")};
+    box.add(bottom);
     auto fixed{jwezel::ui::Label(desktop, Rectangle{2, 2, 6, 3}, Text{"ok"})};
     CHECK_EQ(box.bounds(), Rectangle{0, 0, 20, 12});
     CHECK_EQ(top.bounds(), Rectangle{0, 0, 20, 6});
@@ -1222,7 +1284,8 @@ TEST_CASE("UI Window") {
   SUBCASE("Window resize") {
     auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{2, 1, 22, 13}, Text{"T"})};
     auto box{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
-    auto input{jwezel::ui::LineEdit(box, "Hi")};
+    auto input{jwezel::ui::LineEdit(w1, "Hi")};
+    box.add(input);
     auto fixed{jwezel::ui::Label(w1, Rectangle{1, 1, 3, 2}, Text{"ok"})};
     CHECK_EQ(w1.content(), Rectangle{0, 0, 18, 10}); // inside the frame, content-relative
     CHECK_EQ(box.bounds(), Rectangle{0, 0, 18, 10});
@@ -1579,8 +1642,10 @@ TEST_CASE("UI Window") {
       constexpr jwezel::ui::UiStyle windowPopup{.popupPlacement = jwezel::ui::PopupPlacement::window};
       w1.style(&windowPopup);
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 7, 18, 10})};
-      auto first{jwezel::ui::DropDown(box, fruit, 0)};
-      auto second{jwezel::ui::DropDown(box, fruit, 2)};
+      auto first{jwezel::ui::DropDown(w1, fruit, 0)};
+      box.add(first);
+      auto second{jwezel::ui::DropDown(w1, fruit, 2)};
+      box.add(second);
       CHECK_EQ(first.bounds(), Rectangle{0, 7, 18, 9});
       CHECK_EQ(second.bounds(), Rectangle{0, 9, 18, 10});
       CHECK_EQ(row(8), Text{closed("Apple")});
@@ -2070,7 +2135,8 @@ TEST_CASE("UI Window") {
       CHECK_EQ(w1.content(), Rectangle{0, 0, 20, 12}); // the content has all the room
       CHECK_EQ(shown(area1), Text{' '_C, Vector{20, 12}});
       auto box{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
-      auto label{jwezel::ui::Label(box, Text{"Hi"})};
+      auto label{jwezel::ui::Label(w1, Text{"Hi"})};
+      box.add(label);
       CHECK_EQ(label.bounds(), Rectangle{0, 0, 20, 12});
       SUBCASE("It can be changed while the window is there") {
         w1.decoration(nullptr);
@@ -2300,7 +2366,8 @@ TEST_CASE("UI Window") {
       auto w1{jwezel::ui::Window(ui_, ' '_C, area1, Text{"T"})};
       auto outer{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
       auto inner{jwezel::ui::HorizontalBox(outer, jwezel::RectangleDefault)};
-      auto button{jwezel::ui::Button(inner, Text{"OK"})};
+      auto button{jwezel::ui::Button(w1, Text{"OK"})};
+      inner.add(button);
       CHECK_EQ(cell(2, 1).attributes.fg, jwezel::RgbNone);
       w1.colors(&widgetColors);
       CHECK_EQ(cell(2, 1).attributes.fg, jwezel::RgbGreen); // it is the focused one
@@ -2399,7 +2466,8 @@ TEST_CASE("UI Window") {
       }
       SUBCASE("The style can be changed") {
         auto box{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
-        auto label{jwezel::ui::Label(box, Text{"x"})};
+        auto label{jwezel::ui::Label(w1, Text{"x"})};
+        box.add(label);
         const jwezel::ui::UiStyle noFrameStyle{.decoration = &none};
         w1.style(&noFrameStyle);
         CHECK_EQ(w1.content(), Rectangle{0, 0, 8, 4}); // the content has made room
@@ -2693,8 +2761,10 @@ TEST_CASE("UI Window") {
       }
       SUBCASE("Widgets in boxes are where they were created") {
         auto box{jwezel::ui::VerticalBox(w1, Rectangle{22, 6, 33, 12})};
-        auto in1{jwezel::ui::Button(box, Text{"in1"})};
-        auto in2{jwezel::ui::Button(box, Text{"in2"})};
+        auto in1{jwezel::ui::Button(w1, Text{"in1"})};
+        box.add(in1);
+        auto in2{jwezel::ui::Button(w1, Text{"in2"})};
+        box.add(in2);
         CHECK_EQ(w1.tabChain().size(), 9);
         CHECK_EQ(w1.tabChain()[7], &in1);
         CHECK_EQ(w1.tabChain()[8], &in2);
@@ -2993,7 +3063,8 @@ TEST_CASE("UI Window") {
     }
     SUBCASE("A zero-width layout area does not scroll text off the left edge") {
       auto box{jwezel::ui::VerticalBox(w1, Rectangle{1, 1, 1, 4})};
-      auto input{jwezel::ui::LineEdit(box)};
+      auto input{jwezel::ui::LineEdit(w1)};
+      box.add(input);
       CHECK_EQ(input.scroll(), Vector{0, 0});
       box.move(Rectangle{1, 1, 20, 4});
       send("x");
@@ -3531,6 +3602,112 @@ TEST_CASE("UI Window") {
       CHECK_EQ(glyph(12, 4), U' '); // the right glyph of the item is not covered by the bar
       send("\x1b");
     }
+  }
+
+  SUBCASE("Widgets attach directly to the host surface") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{2, 1, 22, 13}, Text{"T"})};
+    auto outer{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
+    auto inner{jwezel::ui::HorizontalBox(outer, jwezel::RectangleDefault)};
+    auto label{jwezel::ui::Label(w1, Text{"A"})};
+    inner.add(label);
+    auto entry{jwezel::ui::LineEdit(w1, "x")};
+    inner.add(entry);
+    auto direct{jwezel::ui::Label(w1, Rectangle{0, 1, 5, 2}, Text{"D"})};
+    CHECK_EQ(label.root(), &w1);
+    CHECK_EQ(label.surface(), &w1.client().content());
+    CHECK_EQ(label.layoutParent(), &inner);
+    CHECK_EQ(entry.layoutParent(), &inner);
+    CHECK_EQ(entry.surface(), &w1.client().content());
+    CHECK_EQ(direct.layoutParent(), nullptr);
+    CHECK_EQ(direct.surface(), &w1.client().content());
+    CHECK_EQ(direct.bounds(), (Rectangle{0, 1, 5, 2}));
+    CHECK_EQ(w1.tabChain().size(), 3);
+    direct.move(Rectangle{1, 2, 6, 3});
+    CHECK_EQ(direct.bounds(), (Rectangle{1, 2, 6, 3}));
+    {
+      auto temporary{jwezel::ui::Button(w1, Rectangle{0, 3, 4, 4}, Text{"B"})};
+      CHECK_EQ(w1.tabChain().size(), 4);
+    }
+    CHECK_EQ(w1.tabChain().size(), 3);
+  }
+
+  SUBCASE("Root restyle reaches direct and layout-hosted widgets") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"})};
+    auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 2, 10, 4})};
+    auto direct{jwezel::ui::Label(w1, Rectangle{0, 0, 6, 1}, Text{"D"})};
+    auto nested{jwezel::ui::Label(w1, Text{"N"})};
+    box.add(nested);
+    const auto cell{
+      [&](jwezel::Dim x, jwezel::Dim y) -> Char {
+        return term.display().text().data[static_cast<size_t>(y)][static_cast<size_t>(x)];
+      }
+    };
+    CHECK_EQ(cell(1, 1).attributes.fg, jwezel::RgbNone);
+    CHECK_EQ(cell(1, 3).attributes.fg, jwezel::RgbNone);
+    w1.colors(&widgetColors);
+    CHECK_EQ(cell(1, 1).attributes.fg, jwezel::RgbYellow);
+    CHECK_EQ(cell(1, 3).attributes.fg, jwezel::RgbYellow);
+  }
+
+  SUBCASE("A root-level layout box detaches from host geometry when destroyed") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{2, 1, 22, 13}, Text{"T"})};
+    {
+      auto box{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
+      auto label{jwezel::ui::Label(w1, Text{"A"})};
+      box.add(label);
+      CHECK_EQ(box.bounds(), w1.content());
+      w1.move(Rectangle{2, 1, 32, 16});
+      CHECK_EQ(box.bounds(), w1.content());
+      CHECK_EQ(label.bounds(), w1.content());
+    }
+    w1.move(Rectangle{2, 1, 12, 8});
+    CHECK_EQ(w1.content(), Rectangle{0, 0, 8, 5});
+    CHECK_EQ(w1.focus(), nullptr);
+  }
+
+  SUBCASE("A host-created box added to another layout keeps its parent-assigned area") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"})};
+    auto outer{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 10, 4})};
+    auto nested{jwezel::ui::VerticalBox(w1, jwezel::RectangleDefault)};
+    outer.add(nested);
+    auto label{jwezel::ui::Label(w1, Text{"A"})};
+    nested.add(label);
+    CHECK_EQ(nested.bounds(), (Rectangle{0, 0, 10, 4}));
+    CHECK_EQ(label.bounds(), (Rectangle{0, 0, 10, 4}));
+    const auto items{std::vector<Text>{Text{"Apple"}, Text{"Pear"}}};
+    auto drop{jwezel::ui::DropDown(w1, Rectangle{12, 1, 18, 2}, items)};
+    drop.open();
+    REQUIRE(drop.isOpen());
+    CHECK_EQ(nested.bounds(), (Rectangle{0, 0, 10, 4}));
+    CHECK_EQ(label.bounds(), (Rectangle{0, 0, 10, 4}));
+  }
+
+  SUBCASE("Box layout does not move a child whose area did not change") {
+    auto w1{jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 24, 12}, Text{"T"})};
+    auto box{jwezel::ui::VerticalBox(w1, Rectangle{0, 0, 10, 4})};
+    auto child{CountingElement(Rectangle{0, 0, 0, 0})};
+    box.add(child);
+    const auto movesAfterAdd{child.moves};
+    box.layout();
+    box.layout();
+    CHECK_EQ(child.moves, movesAfterAdd);
+  }
+
+  SUBCASE("Posted work presents updates at the end of its turn") {
+    bool presented{false};
+    ui_.post([&] {
+      term.display().update(Vector{0, 0}, Text{"a"});
+    });
+    ui_.post([&] {
+      std::ifstream written{outputFilename};
+      const std::string output_{std::istreambuf_iterator<char>{written}, {}};
+      presented = output_.find('a') != std::string::npos;
+      ui_.stop();
+    });
+    REQUIRE_NE(fputs("x", inputWrite), EOF);
+    REQUIRE_FALSE(fflush(inputWrite));
+    ui_.run();
+    CHECK(presented);
   }
 
   REQUIRE_FALSE(fclose(inputRead));

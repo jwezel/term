@@ -31,19 +31,19 @@ struct ListView: Widget {
   ///
   /// Create ListView
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area; as many rows as it has are visible at a time
   /// @param      source      The items
   /// @param      currentIndex  Index of the current item
   /// @param      background  The background
   ListView(
-    Container &parent,
+    SurfaceHost &host,
     const Rectangle &area,
     ListSource<Index> source,
     Index currentIndex = Index{0},
     const Char &background = InheritBackground
   ):
-  Widget{area, background, parent},
+  Widget{area, background, host},
   source_{std::move(source)}
   {
     refreshData();

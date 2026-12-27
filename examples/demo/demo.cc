@@ -98,6 +98,7 @@ using
   jwezel::ui::Menu,
   jwezel::ui::MenuBar,
   jwezel::ui::MenuItem,
+  jwezel::ui::SurfaceHost,
   jwezel::ui::TextArea,
   jwezel::ui::Ui,
   jwezel::ui::UiStyle,
@@ -294,14 +295,17 @@ struct FieldPair {
 /// A compact, consistently aligned label and single-line editor.
 struct TextField {
   TextField(
+    SurfaceHost &host,
     Container &labelParent,
     Container &inputParent,
     std::string_view caption,
     std::string_view initial={}
   ):
-  input{inputParent, initial},
-  label{labelParent, Text{caption}}
+  input{host, initial},
+  label{host, Text{caption}}
   {
+    labelParent.add(label);
+    inputParent.add(input);
     label.buddy(input);
     label.verticalAlignment(ContentAlignment::center);
   }
@@ -315,15 +319,18 @@ struct TextField {
 /// A label and a choice list, for values that should come from a known set.
 struct ChoiceField {
   ChoiceField(
+    SurfaceHost &host,
     Container &labelParent,
     Container &inputParent,
     std::string_view caption,
     const std::vector<Text> &options,
     Dim selected=0
   ):
-  input{inputParent, options, selected},
-  label{labelParent, Text{caption}}
+  input{host, options, selected},
+  label{host, Text{caption}}
   {
+    labelParent.add(label);
+    inputParent.add(input);
     label.buddy(input);
     label.verticalAlignment(ContentAlignment::center);
   }
@@ -343,10 +350,12 @@ struct ChoiceField {
 
 /// A label and a multi-line editor; the containing row may stretch both to the same height.
 struct NotesField {
-  NotesField(Container &labelParent, Container &inputParent):
-  input{inputParent, ""},
-  label{labelParent, Text{"Notes"}}
+  NotesField(SurfaceHost &host, Container &labelParent, Container &inputParent):
+  input{host, ""},
+  label{host, Text{"Notes"}}
   {
+    labelParent.add(label);
+    inputParent.add(input);
     label.buddy(input);
     label.verticalAlignment(ContentAlignment::center);
   }
@@ -396,18 +405,18 @@ struct Dialog {
     }
   },
   identityHeader_{
-    body_, Text{"PERSONAL  /  BIRTH DATE: YYYY-MM-DD", RgbBlue5, RgbNone, bold}
+    window_, Text{"PERSONAL  /  BIRTH DATE: YYYY-MM-DD", RgbBlue5, RgbNone, bold}
   },
   personal_{body_, 3},
   title_{
-    personal_.left.labels, personal_.left.editors, "Title",
+    window_, personal_.left.labels, personal_.left.editors, "Title",
     {Text{"Select"}, Text{"Mx."}, Text{"Ms."}, Text{"Mr."}, Text{"Dr."}, Text{"Prof."}}
   },
-  firstName_{personal_.right.labels, personal_.right.editors, "First name"},
-  middleName_{personal_.left.labels, personal_.left.editors, "Middle"},
-  lastName_{personal_.right.labels, personal_.right.editors, "Last name"},
-  birthDate_{personal_.left.labels, personal_.left.editors, "Birth date"},
-  gender_{personal_.right.labels, personal_.right.editors, "Gender", {
+  firstName_{window_, personal_.right.labels, personal_.right.editors, "First name"},
+  middleName_{window_, personal_.left.labels, personal_.left.editors, "Middle"},
+  lastName_{window_, personal_.right.labels, personal_.right.editors, "Last name"},
+  birthDate_{window_, personal_.left.labels, personal_.left.editors, "Birth date"},
+  gender_{window_, personal_.right.labels, personal_.right.editors, "Gender", {
     Text{"Select"}, Text{"Woman"}, Text{"Man"}, Text{"Non-binary"}, Text{"Self-describe"}, Text{"Prefer not to say"},
   }},
   traitsRow_{
@@ -419,28 +428,28 @@ struct Dialog {
       .spacing = 1,
     }
   },
-  traitsLabel_{traitsRow_, Text{"Traits"}},
+  traitsLabel_{window_, Text{"Traits"}},
   traits_{
-    traitsRow_,
+    window_,
     {Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}},
     {Text{"Kind"}}
   },
-  contactHeader_{body_, Text{"CONTACT  /  HOW TO REACH THEM", RgbBlue5, RgbNone, bold}},
+  contactHeader_{window_, Text{"CONTACT  /  HOW TO REACH THEM", RgbBlue5, RgbNone, bold}},
   contact_{body_, 3},
-  email_{contact_.left.labels, contact_.left.editors, "Email"},
-  phone_{contact_.right.labels, contact_.right.editors, "Phone"},
-  mobile_{contact_.left.labels, contact_.left.editors, "Mobile"},
-  website_{contact_.right.labels, contact_.right.editors, "Website"},
-  organization_{contact_.left.labels, contact_.left.editors, "Company"},
-  jobTitle_{contact_.right.labels, contact_.right.editors, "Job title"},
-  addressHeader_{body_, Text{"ADDRESS  /  WHERE THEY LIVE", RgbBlue5, RgbNone, bold}},
+  email_{window_, contact_.left.labels, contact_.left.editors, "Email"},
+  phone_{window_, contact_.right.labels, contact_.right.editors, "Phone"},
+  mobile_{window_, contact_.left.labels, contact_.left.editors, "Mobile"},
+  website_{window_, contact_.right.labels, contact_.right.editors, "Website"},
+  organization_{window_, contact_.left.labels, contact_.left.editors, "Company"},
+  jobTitle_{window_, contact_.right.labels, contact_.right.editors, "Job title"},
+  addressHeader_{window_, Text{"ADDRESS  /  WHERE THEY LIVE", RgbBlue5, RgbNone, bold}},
   address_{body_, 3},
-  addressLine1_{address_.left.labels, address_.left.editors, "Street"},
-  addressLine2_{address_.right.labels, address_.right.editors, "Apt / unit"},
-  city_{address_.left.labels, address_.left.editors, "City"},
-  region_{address_.right.labels, address_.right.editors, "Region"},
-  postalCode_{address_.left.labels, address_.left.editors, "Post code"},
-  country_{address_.right.labels, address_.right.editors, "Country", {
+  addressLine1_{window_, address_.left.labels, address_.left.editors, "Street"},
+  addressLine2_{window_, address_.right.labels, address_.right.editors, "Apt / unit"},
+  city_{window_, address_.left.labels, address_.left.editors, "City"},
+  region_{window_, address_.right.labels, address_.right.editors, "Region"},
+  postalCode_{window_, address_.left.labels, address_.left.editors, "Post code"},
+  country_{window_, address_.right.labels, address_.right.editors, "Country", {
     Text{"United States"},
     Text{"Canada"},
     Text{"United Kingdom"},
@@ -453,7 +462,7 @@ struct Dialog {
     Text{"Other"},
   }},
   notes_{body_, 1, true},
-  notesField_{notes_.labels, notes_.editors},
+  notesField_{window_, notes_.labels, notes_.editors},
   footer_{
     body_, RectangleDefault,
     BoxLayout{
@@ -463,13 +472,33 @@ struct Dialog {
       .spacing = 1,
     }
   },
-  hint_{footer_, Text{"Tab moves  ·  Ctrl-click marks preferred  ·  Esc cancels", RgbGray4}},
-  ok_{footer_, Text{"Save"}},
-  cancel_{footer_, Text{"Cancel"}},
+  hint_{window_, Text{"Tab moves  ·  Ctrl-click marks preferred  ·  Esc cancels", RgbGray4}},
+  ok_{window_, Text{"Save"}},
+  cancel_{window_, Text{"Cancel"}},
   accept_{[this, done] {done(true, person());}, {Key::Enter}},
   reject_{[done] {done(false, {});}, {Key::Escape, '\x03'}}
   // Ctrl-C comes as a key as well, the terminal is in raw mode
   {
+    traitsRow_.add(traitsLabel_);
+    traitsRow_.add(traits_);
+    footer_.add(hint_);
+    footer_.add(ok_);
+    footer_.add(cancel_);
+    body_.remove(personal_.layout);
+    body_.remove(traitsRow_);
+    body_.remove(contact_.layout);
+    body_.remove(address_.layout);
+    body_.remove(notes_.layout);
+    body_.remove(footer_);
+    body_.add(identityHeader_);
+    body_.add(personal_.layout);
+    body_.add(traitsRow_);
+    body_.add(contactHeader_);
+    body_.add(contact_.layout);
+    body_.add(addressHeader_);
+    body_.add(address_.layout);
+    body_.add(notes_.layout);
+    body_.add(footer_);
     traitsLabel_.verticalAlignment(ContentAlignment::center);
     // Enter and Escape are actions of the whole window. Line edits leave Enter for the default action; the notes
     // field consumes it as a newline. The buttons trigger the same actions, and Tab follows field creation order.

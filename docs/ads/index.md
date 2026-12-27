@@ -21,3 +21,6 @@ one when the decision changes; the conceptual chapters describe the resulting de
 - \subpage adr_demo_and_docs
 - \subpage adr_window_management
 - \subpage adr_scrollbars
+- \subpage adr_root_container_detachment
+- \subpage adr_display_update_batching
+- \subpage adr_deferred_display_presentation

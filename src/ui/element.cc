@@ -7,28 +7,24 @@
 
 namespace jwezel::ui {
 
-Element::Element(struct Container *parent):
-parent_(parent)
+Element::Element(struct Container *layoutParent):
+layoutParent_{layoutParent}
 {}
 
 Element::~Element() {
-  if (parent_) {
-    parent_->remove(*this);
+  if (layoutParent_) {
+    layoutParent_->remove(*this);
   }
 }
 
 void Element::layoutChanged() {
-  if (parent_) {
-    parent_->layoutChanged();
+  if (layoutParent_) {
+    layoutParent_->layoutChanged();
   }
 }
 
-auto Element::root() /*NOLINT(misc-no-recursion)*/ -> Root * {
-  auto *result{parent_? parent_->root(): 0};
-  if (not result) {
-    throw std::runtime_error("Can't find root");
-  }
-  return result;
+auto Element::root() -> Root * {
+  throw std::runtime_error("Can't find root");
 }
 
 auto Element::event(const Event &event) -> bool {

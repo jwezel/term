@@ -61,6 +61,7 @@ maxSize_{
 },
 text_(Null, size == VectorMin? Vector{1, 1}: min(size, maxSize_))
 {
+  presented_ = text_;
   cursor(false);
   makeRoom(text_.height());
   keyboard.displayOffset(position_);
@@ -94,6 +95,7 @@ void Display::makeRoom(Dim height) {
 
 Display::~Display() {
   try {
+    flush();
     cursor(true);
     foreground(RgbNone);
     background(RgbNone);
@@ -160,6 +162,9 @@ void Display::cursor(bool mode) {
 
 void Display::caret(const std::optional<Vector> &position) {
   caret_ = position;
+}
+
+void Display::applyCaret() {
   if (
     caret_ and
     caret_->x() >= 0 and caret_->x() < size().x() and
@@ -247,7 +252,21 @@ auto Display::terminalSize() -> Vector {
   return result;
 }
 
-void Display::update(const Vector &position, const Text &text) {
+void Display::applyUpdate(const Vector &position, const Text &text) {
+  auto area{Rectangle{position, position + text.size()} & Rectangle{Vector{0, 0}, size()}};
+  if (not area) {
+    return;
+  }
+  auto textArea{area.value() - position};
+  for (Dim line = textArea.y1(), dline = area.value().y1(); line < textArea.y2(); ++line, ++dline) {
+    assert(line < toDim(text.data.size()));
+    for (Dim column = textArea.x1(), dcolumn = area.value().x1(); column < textArea.x2(); ++column, ++dcolumn) {
+      text_.data[dline][dcolumn] = text.data[line][column];
+    }
+  }
+}
+
+void Display::writeCells(const Vector &position, const Text &text) {
   auto area{Rectangle{position, position + text.size()} & Rectangle{Vector{0, 0}, size()}};
   if (not area) {
     return;
@@ -257,12 +276,9 @@ void Display::update(const Vector &position, const Text &text) {
   utf8buf.reserve(8);
   for (Dim line = textArea.y1(), dline = area.value().y1(); line < textArea.y2(); ++line, ++dline) {
     assert(line < toDim(text.data.size()));
-    while (toDim(line + position.y()) >= text_.height()) {
-      text_.data.emplace_back(text.data[line].size(), Null);
-    }
     for (Dim column = textArea.x1(), dcolumn = area.value().x1(); column < textArea.x2(); ++column, ++dcolumn) {
       const auto &ch{text.data[line][column]};
-      if (text_.data[dline][dcolumn] != ch) {
+      if (presented_.data[dline][dcolumn] != ch) {
         cursor(toDim(dcolumn + position_.x()), toDim(dline + position_.y()));
         foreground(ch.attributes.fg);
         background(ch.attributes.bg);
@@ -275,24 +291,35 @@ void Display::update(const Vector &position, const Text &text) {
           cursor_ = Vector{0, cursor_.y()};
           cursor_ = cursor_.down();
         }
-        assert(dcolumn < (int)text_.data[dline].size()); // NOLINT
-        text_.data[dline][dcolumn] = ch;
+        assert(dcolumn < (int)presented_.data[dline].size()); // NOLINT
+        presented_.data[dline][dcolumn] = ch;
       }
     }
   }
 }
 
+void Display::update(const Vector &position, const Text &text) {
+  applyUpdate(position, text);
+}
+
 void Display::update(const Updates &updates) {
-  if (updates.empty()) {
-    return;
-  }
-  if (cursorVisible_) {
-    cursor(false); // keep the cursor from visibly jumping around while painting
-  }
   for (const auto &update_: updates) {
-    update(update_.position, update_.text);
+    applyUpdate(update_.position, update_.text);
   }
-  caret(caret_);
+}
+
+void Display::flush() {
+  if (presented_.size() != text_.size()) {
+    presented_.resize(text_.size(), Null);
+  }
+  const auto changed{not (text_ == presented_)};
+  if (changed and cursorVisible_) {
+    cursor(false);
+  }
+  if (changed) {
+    writeCells(Vector{0, 0}, text_);
+  }
+  applyCaret();
 }
 
 auto Display::size() const -> Vector {
@@ -303,6 +330,7 @@ void Display::resize(const Vector &size) {
   const auto newSize{min(maxSize_, size)};
   makeRoom(newSize.y());
   text_.resize(newSize, Null);
+  presented_.resize(newSize, Null);
 }
 
 void Display::mouseMode(MouseMode mode) const {

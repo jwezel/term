@@ -3,7 +3,7 @@
 namespace jwezel::ui {
 
 Frame::Frame(
-  Container &parent,
+  SurfaceHost &host,
   const Rectangle &area,
   const Char &background,
   const Decoration *decoration,
@@ -11,7 +11,7 @@ Frame::Frame(
   const Text &title,
   const ColorStyle *colors
 ):
-Widget(area, background, parent),
+Widget(area, background, host),
 framing_{},
 content_(content)
 {

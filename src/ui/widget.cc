@@ -1,37 +1,47 @@
 #include "container.hh"
-#include "element.hh"
 #include "focus_group.hh"
 #include "root.hh"
+#include "surface_host.hh"
 #include "widget.hh"
 
 #include <term/geometry.hh>
 #include <term/surface.hh>
 
 #include <exception>
+#include <utility>
 
 namespace jwezel::ui {
 
 // The background of the widget, which is the one of the window unless it has one of its own
-auto resolvedBackground(const Char &background, Container &parent) -> Char {
-  return background == InheritBackground? parent.root()->host().background(): background;
+auto resolvedBackground(const Char &background, SurfaceHost &host) -> Char {
+  return background == InheritBackground? host.root()->host().background(): background;
 }
 
-Widget::Widget(const Rectangle &area, const Char &background, Container &parent):
+Widget::Widget(const Rectangle &area, const Char &background, SurfaceHost &host):
 TextElement{
-  &parent.root()->client().content(),
-  area == RectangleDefault? area: area + parent.root()->contentOrigin(),
-  resolvedBackground(background, parent)
+  &host.surface(),
+  area == RectangleDefault? area: area + host.surfaceOrigin(),
+  resolvedBackground(background, host)
 },
-ui::Element{&parent},
+ui::Element{nullptr},
+host_{&host},
 bounds_{area}
 {
   layoutManaged(area == RectangleDefault);
-  parent.add(*this);
-  auto *root{parent.root()};
+  host.widgetAttached(*this);
+  auto *root{host.root()};
   root->enroll(*this);
   if (not root->focus()) {
     root->focus(this);
   }
+}
+
+auto Widget::root() -> Root * {
+  return host_->root();
+}
+
+auto Widget::surfaceHost() -> SurfaceHost & {
+  return *host_;
 }
 
 Widget::~Widget() {
@@ -58,8 +68,8 @@ void Widget::focusGroup(FocusGroup *group) {
 }
 
 void Widget::move(const Rectangle &area) {
-  root()->ensure(area); // the host window must be large enough to show the area
-  TextElement::move(area + root()->contentOrigin());
+  host_->ensure(area); // the host must be able to show the area
+  TextElement::move(area + host_->surfaceOrigin());
 }
 
 void Widget::horizontalAlignment(ContentAlignment alignment) {
@@ -158,8 +168,8 @@ auto Widget::contentPosition(const Vector &contentSize) const -> Vector {
 
 void Widget::layoutChanged() {
   for (auto *dependent: layoutDependents_) {
-    if (dependent and dependent->parent()) {
-      dependent->parent()->layoutChanged();
+    if (dependent and dependent->layoutParent()) {
+      dependent->layoutParent()->layoutChanged();
     }
   }
   ui::Element::layoutChanged();
@@ -167,7 +177,7 @@ void Widget::layoutChanged() {
 
 auto Widget::moveEvent(const Rectangle &area) -> bool {
   TextElement::moveEvent(area);
-  bounds_ = area - root()->contentOrigin();
+  bounds_ = area - host_->surfaceOrigin();
   render();
   return true;
 }

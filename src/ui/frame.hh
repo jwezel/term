@@ -22,7 +22,7 @@ struct Frame: Widget {
   ///
   /// Create Frame
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      background  The background
   /// @param[in]  decoration  Optional decoration (weak reference; must outlive the frame)
@@ -30,7 +30,7 @@ struct Frame: Widget {
   /// @param      title       The title
   /// @param[in]  colors      Optional color style (weak reference; must outlive the frame)
   explicit Frame(
-    Container &parent,
+    SurfaceHost &host,
     const Rectangle &area=RectangleDefault,
     const Char &background=InheritBackground,
     const Decoration *decoration=nullptr,

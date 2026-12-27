@@ -64,8 +64,8 @@ MenuItem MenuItem::withSubmenu(const Text &text, Menu &submenu) {
   return item;
 }
 
-Menu::Menu(Container &parent, const Rectangle &area, const std::vector<MenuItem> &items, const Char &background):
-PopupChoice{parent, area, background},
+Menu::Menu(SurfaceHost &host, const Rectangle &area, const std::vector<MenuItem> &items, const Char &background):
+PopupChoice{host, area, background},
 items_{items}
 {
   rebuild();
@@ -74,8 +74,8 @@ items_{items}
   layoutChanged();
 }
 
-Menu::Menu(Container &parent, const std::vector<MenuItem> &items, const Char &background):
-PopupChoice{parent, background},
+Menu::Menu(SurfaceHost &host, const std::vector<MenuItem> &items, const Char &background):
+PopupChoice{host, background},
 items_{items}
 {
   rebuild();

@@ -8,16 +8,18 @@ owns terminal rendering and translates input into events.
 
 - A `jwezel::Terminal` coordinates the display, keyboard, and terminal-sized surface.
 - A `jwezel::ui::Ui` exposes that terminal to the UI layer. It supplies the desktop and a `run()` / `stop()` loop.
-- A `jwezel::ui::Window` is a root for UI elements. Its children use coordinates relative to the window's content and
-  are clipped to it; the window itself is positioned on the terminal display.
+- A `jwezel::ui::Window` is a root and `SurfaceHost` for UI elements. Widgets attach directly to its content
+  Surface, use coordinates relative to that host, and are clipped to the window; the window itself is positioned on
+  the terminal display.
 - A `jwezel::ui::Widget` is an element that paints on a surface and can participate in focus and input handling.
-- A `jwezel::ui::Container` holds child elements. A `jwezel::ui::Box` lays out its children along one axis.
-- Events flow from the terminal to the focused window, through the focused widget, and then to registered handlers
-  and actions that were not consumed by a widget.
+- `jwezel::ui::Container` is an optional layout-only helper; for example, a `jwezel::ui::Box` lays out widgets along
+  one axis without hosting surfaces, providing root context, or owning widgets.
+- Events flow from the terminal to the focused window and then to the widget at the input position or the focused
+  widget, followed by registered handlers and actions that were not consumed by a widget.
 
-The ownership model follows ordinary C++ object lifetimes: application objects are declared as values, and parents
-keep non-owning references to their children. Destroy children before the container they refer to. The widgets do not
-delete themselves through a parent-child ownership scheme.
+The ownership model follows ordinary C++ object lifetimes: application objects are declared as values, and hosts or
+optional layouts keep non-owning references. Destroy widgets before the host or layout they refer to. The widgets do
+not delete themselves through an ownership scheme.
 
 ## UI and terminal are separate concerns
 

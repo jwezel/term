@@ -84,7 +84,7 @@ TEST_CASE("Terminal makes room for its display by scrolling") {
     Window w1(&term, Rectangle{0, 0, 10, 4}, '1'_C);
     CHECK_EQ(term.display().size(), Vector{10, 4});
     CHECK_EQ(term.display().position(), Vector{0, 6}); // 7 + 4 = 11: one line too many
-    CHECK_EQ(fake.written().substr(0, 8), "\x1b[10;2H\n"); // the last line, in the column where the cursor is, and a line feed
+    CHECK_EQ(fake.written().substr(0, 8), "\x1b[10;1H\n"); // the last line, in the column where the cursor is, and a line feed
     CHECK_EQ(term.display().text().repr(), Text("1111111111\n1111111111\n1111111111\n1111111111").repr());
     CHECK_EQ(term.desktop().text().size(), Vector{10, 4});
     SUBCASE("and so does another one") {
@@ -140,6 +140,35 @@ TEST_CASE("Terminal on the alternate screen") {
     fake.feed("\x1b[1;1R\x1b[1;1R\x1b[10;20R"); // for the one that could not be created
   }
   CHECK_EQ(fake.written().substr(fake.written().size() - 8), "\x1b[?1049l");
+}
+
+TEST_CASE("Terminal presents pending updates at event turn boundaries") {
+  FakeTerminal fake{"\x1b[1;1R\x1b[1;1R\x1b[10;20R"};
+  Terminal term(
+    '.'_C, VectorMin, VectorMin, VectorMax, fake.output(), fake.input(), true, true, Display::Screen::alternate
+  );
+  fake.clear();
+  auto window{Window{&term, Rectangle{0, 0, 10, 4}, '1'_C}};
+  (void)window;
+  fake.feed("x");
+  CHECK_EQ(fake.written(), "");
+  term.runEvent();
+  CHECK_NE(fake.written(), "");
+  CHECK_NE(fake.written().find('1'), std::string::npos);
+}
+
+TEST_CASE("Terminal start presents pending updates") {
+  FakeTerminal fake{"\x1b[1;1R\x1b[1;1R\x1b[10;20R"};
+  Terminal term(
+    '.'_C, VectorMin, VectorMin, VectorMax, fake.output(), fake.input(), true, true, Display::Screen::alternate
+  );
+  auto window{Window{&term, Rectangle{0, 0, 10, 4}, '1'_C}};
+  (void)window;
+  fake.clear();
+  term.start();
+  CHECK_NE(fake.written(), "");
+  CHECK_NE(fake.written().find('1'), std::string::npos);
+  term.stop();
 }
 
 // NOLINTEND(readability-magic-numbers)

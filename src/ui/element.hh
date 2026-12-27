@@ -13,8 +13,8 @@ struct Root;
 
 /// Base class for an element in a UI tree.
 ///
-/// Elements refer to their parent non-owningly; the parent must outlive them. Areas are relative to the root's host
-/// window, and containers may assign areas to elements created with `RectangleDefault`.
+/// Elements refer to their optional layout parent non-owningly; the parent must outlive them. Areas are relative to
+/// the host content and layouts may assign areas to elements created with `RectangleDefault`.
 struct Element
 {
   ///
@@ -24,8 +24,8 @@ struct Element
   ///
   /// Create Element
   ///
-  /// @param      parent  The parent, if any
-  explicit Element(struct Container *parent=nullptr);
+  /// @param      layoutParent  The optional layout parent, if any
+  explicit Element(struct Container *layoutParent=nullptr);
 
   Element(const Element &) = delete;
 
@@ -38,14 +38,14 @@ struct Element
   ///
   /// Destroy the element
   ///
-  /// The element leaves its parent, which therefore has to outlive it.
+  /// The element leaves its layout parent, which therefore has to outlive it.
   virtual ~Element();
 
   ///
   /// Get the root of the element tree this element is in
   ///
   /// @return     The root, which is the (framed) window or the desktop the UI is shown in
-  [[nodiscard]] virtual auto root() /*NOLINT(misc-no-recursion)*/-> Root *;
+  [[nodiscard]] virtual auto root() -> Root *;
 
   ///
   /// Move element to a new area
@@ -79,14 +79,17 @@ struct Element
   /// Containers hand this up to the box that lays them out, which lays its children out again.
   virtual void layoutChanged();
 
-  /// Get the non-owning parent container, or null for a detached element.
-  [[nodiscard]] auto parent() const {return parent_;}
+  /// Get the non-owning layout parent, or null for a detached element.
+  [[nodiscard]] auto layoutParent() const {return layoutParent_;}
+
+  /// Set the non-owning layout parent.
+  void layoutParent(Container *layoutParent) {layoutParent_ = layoutParent;}
 
   ///
-  /// Whether the area of the element is left to its parent
+  /// Whether the area of the element is left to its host or layout
   ///
   /// This is the case for elements created without an area (`RectangleDefault`): a box
-  /// assigns them their slice, and a root lets them fill its content area, also when the
+  /// assigns them their slice, and a host lets them fill its content area, also when the
   /// window is resized.
   [[nodiscard]] auto layoutManaged() const -> bool {return layoutManaged_;}
 
@@ -152,7 +155,7 @@ struct Element
   void layoutManaged(bool managed) {layoutManaged_ = managed;}
 
   private:
-  struct Container *parent_;
+  struct Container *layoutParent_;
   bool layoutManaged_{false};
   vector<pair<decltype(BaseEvent::type_), Handler>> eventHandlers_;
 };

@@ -84,6 +84,7 @@ headers = [
   'src/ui/root.hh',
   'src/ui/scroll_bar.hh',
   'src/ui/selection.hh',
+  'src/ui/surface_host.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
   'src/ui/text_input.hh',
@@ -204,6 +205,9 @@ if doxygen.found()
     'docs/ads/0015-demo-and-docs.md',
     'docs/ads/0016-window-management.md',
     'docs/ads/0017-scrollbars.md',
+    'docs/ads/0018-root-container-detachment.md',
+    'docs/ads/0019-display-update-batching.md',
+    'docs/ads/0020-deferred-display-presentation.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -247,6 +251,9 @@ if doxygen.found()
     'docs/ads/0015-demo-and-docs.md',
     'docs/ads/0016-window-management.md',
     'docs/ads/0017-scrollbars.md',
+    'docs/ads/0018-root-container-detachment.md',
+    'docs/ads/0019-display-update-batching.md',
+    'docs/ads/0020-deferred-display-presentation.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )

@@ -36,9 +36,10 @@ those headers, and put longer rationale, workflows, and tutorials in `docs/`.
 
 ## Adding or changing a widget
 
-1. Derive from the smallest existing base that supplies the needed behavior (`Widget`, `Label`, `TextInput`, or
-   `Container`).
-2. Keep application data outside the widget. Use value types and non-owning parent relationships.
+1. Derive widgets from the smallest existing widget base that supplies the needed behavior (`Widget`, `Label`,
+   `TextInput`). `Container` is an optional layout-only base (for example `Box`), never a widget base or a host.
+2. Keep application data outside the widget. Attach widgets directly to a `SurfaceHost`; use value types and
+   non-owning layout relationships.
 3. Render through the widget/display APIs; never write terminal escape sequences directly.
 4. Give content-sized widgets a meaningful `preferredSize()`, and call `layoutChanged()` after construction or content
    changes that affect it.

@@ -3,6 +3,7 @@
 #include <term/geometry.hh>
 #include <term/keyboard.hh>
 #include <term/term.hh>
+#include <ui/drop_down.hh>
 #include <ui/ui.hh>
 #include <ui/window.hh>
 
@@ -38,8 +39,9 @@ TEST_CASE("List editor") {
     auto window{jwezel::ui::Window(ui, ' '_C, jwezel::Rectangle{0, 0, 32, 12}, jwezel::Text{"Traits"})};
     auto parent{jwezel::ui::VerticalBox(window, jwezel::Rectangle{1, 1, 30, 10})};
     auto editor{
-      jwezel::ui::ListEditor{parent, {jwezel::Text{"Carnivore"}, jwezel::Text{"Herbivore"}, jwezel::Text{"Omnivore"}}}
+      jwezel::ui::ListEditor{window, {jwezel::Text{"Carnivore"}, jwezel::Text{"Herbivore"}, jwezel::Text{"Omnivore"}}}
     };
+    parent.add(editor);
     std::vector<jwezel::ui::ListEditorEvent> changes;
     editor.onChange(
       [&changes](const jwezel::ui::Element &, const jwezel::Event &event) {
@@ -104,6 +106,16 @@ TEST_CASE("List editor") {
     );
     CHECK(changes[1].selected().empty());
     CHECK(std::holds_alternative<jwezel::KeyEvent>(changes[1].cause()));
+
+    const auto editorBounds{editor.bounds()};
+    const auto listBounds{editor.list().bounds()};
+    CHECK_EQ(editorBounds, (jwezel::Rectangle{1, 1, 30, 10}));
+    const auto items{std::vector<jwezel::Text>{jwezel::Text{"One"}, jwezel::Text{"Two"}}};
+    auto drop{jwezel::ui::DropDown(window, jwezel::Rectangle{1, 7, 12, 8}, items)};
+    drop.open();
+    REQUIRE(drop.isOpen());
+    CHECK_EQ(editor.bounds(), editorBounds);
+    CHECK_EQ(editor.list().bounds(), listBounds);
   }
   REQUIRE_FALSE(fclose(output));
   REQUIRE_EQ(close(input[0]), 0);

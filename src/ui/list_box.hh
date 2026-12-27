@@ -43,21 +43,21 @@ struct ListBox: ListView<Index> {
   ///
   /// Create ListBox with an explicit area
   ///
-  /// @param      parent        The parent container
+  /// @param      host        The host Surface and root context
   /// @param      area          The area; as many rows as it has are visible at a time
   /// @param      source        The items
   /// @param      mode          Whether one or many items can be selected
   /// @param      currentIndex  Index of the current item
   /// @param      background    The background
   ListBox(
-    Container &parent,
+    SurfaceHost &host,
     const Rectangle &area,
     ListSource<Index> source,
     SelectionMode mode = SelectionMode::multiple,
     Index currentIndex = Index{0},
     const Char &background = InheritBackground
   ):
-  ListView<Index>{parent, area, std::move(source), currentIndex, background},
+  ListView<Index>{host, area, std::move(source), currentIndex, background},
   mode_{mode}
   {
     initialize();
@@ -66,19 +66,19 @@ struct ListBox: ListView<Index> {
   ///
   /// Create ListBox with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent        The parent container
+  /// @param      host        The host Surface and root context
   /// @param      source        The items
   /// @param      mode          Whether one or many items can be selected
   /// @param      currentIndex  Index of the current item
   /// @param      background    The background
   ListBox(
-    Container &parent,
+    SurfaceHost &host,
     ListSource<Index> source,
     SelectionMode mode = SelectionMode::multiple,
     Index currentIndex = Index{0},
     const Char &background = InheritBackground
   ):
-  ListView<Index>{parent, RectangleDefault, std::move(source), currentIndex, background},
+  ListView<Index>{host, RectangleDefault, std::move(source), currentIndex, background},
   mode_{mode}
   {
     initialize();

@@ -6,7 +6,8 @@
 
 List boxes, drop-down and menu popups, and text areas scroll their content silently: nothing on screen says how much
 there is or where the viewport is. Applications also need a scrollbar they can place next to their own scrolling
-content. A widget cannot contain other widgets as children—a child registers with its parent `Container`, so a `Box`
+content. A widget cannot contain other widgets as children—at the time of this decision a child registered with its
+parent `Container`, so a `Box`
 would lay it out as a sibling—but the scrolling hosts still need the same thumb geometry, hit-testing, drag behavior,
 and glyphs.
 
@@ -55,3 +56,5 @@ the wheel keeps scrolling the viewport, and in popups it keeps moving the highli
 - A bar is drawn by its host on the host's own canvas, so it has no separate widget identity for focus or layering.
 - A generic scrolling container for arbitrary widgets is still to be designed (`ScrollView`/`ScrollArea`); it will
   reuse these helpers.
+- ADR 0018 later detached `Root` from `Container`; widgets now attach to a `SurfaceHost` and optional layouts register
+  widgets explicitly.

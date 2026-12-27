@@ -21,6 +21,7 @@ void Ui::run() {
     work_.clear();
     for (auto &item: work) {
       item();
+      terminal_.display().flush();
     }
   }
 }

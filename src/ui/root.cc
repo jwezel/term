@@ -15,7 +15,6 @@
 namespace jwezel::ui {
 
 Root::Root(jwezel::Window &host, const ColorStyle *colors, const UiStyle *style):
-Container{nullptr},
 host_{host},
 colors_{colors},
 style_{style}
@@ -49,23 +48,20 @@ void Root::style(const UiStyle *style) {
   restyle();
 }
 
-namespace {
-
-void restyleAll(const Container &container) {
-  for (auto *child: container.children()) {
-    if (auto *widget{dynamic_cast<Widget *>(child)}; widget) {
-      widget->restyle();
-    }
-    if (const auto *inner{dynamic_cast<Container *>(child)}; inner) {
-      restyleAll(*inner);
-    }
-  }
+auto Root::surface() -> jwezel::Surface & {
+  return client().content();
 }
 
-} // namespace
+auto Root::displayPosition(const Vector &surfacePosition) const -> Vector {
+  return surfacePosition + host_.area().position();
+}
 
 void Root::restyle() {
-  restyleAll(*this);
+  for (auto *widget: chain_) {
+    if (widget) {
+      widget->restyle();
+    }
+  }
 }
 
 void Root::focus(Widget *widget) {
@@ -159,35 +155,56 @@ void Root::forget(Widget &widget) {
   }
 }
 
-auto Root::add(Element &child) -> Container & {
-  Container::add(child);
-  // Ensure the host window is large enough for the child's area
-  if (not child.layoutManaged()) {
-    ensure(child.bounds());
-    layout(); // place the children again, in case the host window has grown
-  }
-  if (child.layoutManaged()) {
-    if (const auto area{content()}; area.width() > 0 and area.height() > 0) {
-      child.move(area);
+auto Root::layout() -> void {
+  const auto area{content()};
+  for (auto *element: client().content().zorder()) {
+    auto *widget{dynamic_cast<Widget *>(element)};
+    if (not widget or widget->root() != this or widget->layoutParent() != nullptr) {
+      continue;
+    }
+    if (not widget->layoutManaged()) {
+      widget->move(widget->bounds());
+    } else if (area.width() > 0 and area.height() > 0) {
+      widget->move(area);
     }
   }
-  return *this;
+  const auto listeners{geometryListeners_};
+  for (const auto &[id, listener]: listeners) {
+    (void)id;
+    listener();
+  }
+  updateCaret();
+}
+
+void Root::widgetAttached(Widget &widget) {
+  if (widget.layoutManaged()) {
+    if (widget.layoutParent() == nullptr) {
+      const auto area{content()};
+      if (area.width() > 0 and area.height() > 0) {
+        widget.move(area);
+      }
+    }
+  } else {
+    ensure(widget.bounds()); // the host window must be large enough to show the area
+    layout(); // place all elements again, in case the host window has grown
+  }
+}
+
+auto Root::addGeometryListener(GeometryListener listener) -> int {
+  const auto id{nextGeometryListener_++};
+  geometryListeners_.emplace_back(id, std::move(listener));
+  return id;
+}
+
+void Root::removeGeometryListener(int listener) {
+  std::erase_if(
+    geometryListeners_,
+    [listener](const auto &item) {return item.first == listener;}
+  );
 }
 
 void Root::move(const Rectangle &area) {
   host_.jwezel::Window::move(area); // the elements follow in handleGeometry
-}
-
-void Root::layout() {
-  const auto area{content()};
-  for (auto *child: children()) {
-    if (not child->layoutManaged()) {
-      child->move(child->bounds());
-    } else if (area.width() > 0 and area.height() > 0) {
-      child->move(area);
-    }
-  }
-  updateCaret();
 }
 
 void Root::ensure(const Rectangle &area) {

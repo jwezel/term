@@ -8,19 +8,21 @@ namespace jwezel::ui {
 
 using std::unordered_set;
 
-/// An element that tracks non-owning references to its children.
+/// An element that tracks non-owning references to its children for optional layouting.
 ///
-/// A container never owns or deletes its children. Each child must be destroyed before the container; the child's
-/// destructor unregisters it from its parent.
+/// Containers are layout helpers only. They never host widgets on a Surface, provide root/context or geometry
+/// coordinates, or participate in widget lifetime. A container never owns or deletes its children; each child must
+/// be destroyed before the container, and the child's destructor unregisters it from its layout parent.
 struct Container: ui::Element {
 
-  /// Create a container, optionally nested under another container.
-  /// @param parent The parent container, or null for a detached container.
+  /// Create a container, optionally nested under another layout container.
+  /// @param parent The parent layout container, or null for a detached container.
   explicit Container(Container *parent=nullptr);
 
-  /// Register a child without taking ownership.
+  /// Register a child for layout without taking ownership.
   virtual auto add(Element &child) -> Container & {
     children_.insert(&child);
+    child.layoutParent(this);
     return *this;
   }
 
@@ -28,12 +30,15 @@ struct Container: ui::Element {
   /// Remove a child; called when the child is destroyed
   virtual void remove(Element &child) {
     children_.erase(&child);
+    if (child.layoutParent() == this) {
+      child.layoutParent(nullptr);
+    }
   }
 
   ///
   /// A child may have a different preferred size now; hand this up to the container that lays this one out
   void layoutChanged() override {
-    if (auto *container{parent()}; container) {
+    if (auto *container{layoutParent()}; container) {
       container->layoutChanged();
     }
   }

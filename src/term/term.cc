@@ -161,6 +161,7 @@ void Terminal::runEvent() {
   if (change == MouseCapture::Change::ended) {
     captureWindow_ = nullptr;
   }
+  display_.flush();
 }
 
 void Terminal::start() {
@@ -168,6 +169,7 @@ void Terminal::start() {
     focus(dynamic_cast<Window *>(zorder().back()));
   }
   running_ = true;
+  display_.flush();
 }
 
 void Terminal::run() {

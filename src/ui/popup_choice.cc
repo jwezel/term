@@ -16,16 +16,16 @@ auto contains(const Rectangle &area, const Vector &position) -> bool {
 
 } // namespace
 
-PopupChoice::PopupChoice(Container &parent, const Rectangle &area, const Char &background):
-Widget{area, background, parent}
+PopupChoice::PopupChoice(SurfaceHost &host, const Rectangle &area, const Char &background):
+Widget{area, background, host}
 {
   onKey([this](const ui::Element &, const Event &event) {return handleKey(event);});
   onMouseButton([this](const ui::Element &, const Event &event) {return handleMouseButton(event);});
   onMouseMove([this](const ui::Element &, const Event &event) {return handleMouseMove(event);});
 }
 
-PopupChoice::PopupChoice(Container &parent, const Char &background):
-PopupChoice{parent, RectangleDefault, background}
+PopupChoice::PopupChoice(SurfaceHost &host, const Char &background):
+PopupChoice{host, RectangleDefault, background}
 {}
 
 void PopupChoice::caption(const Text &caption) {

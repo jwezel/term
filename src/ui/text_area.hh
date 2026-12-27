@@ -9,15 +9,15 @@ namespace jwezel::ui {
 ///
 /// Enter inserts a newline; the content scrolls vertically.
 struct TextArea: TextInput {
-  TextArea(Container &parent, const Rectangle &area, std::string_view text = {}, const Char &background = InheritBackground):
-  TextInput{parent, area, text, background}
+  TextArea(SurfaceHost &host, const Rectangle &area, std::string_view text = {}, const Char &background = InheritBackground):
+  TextInput{host, area, text, background}
   {
     layoutChanged(); // a text area prefers as many rows as it has lines, which Enter makes different
     render(); // with the scrollbars the text area now shows
   }
 
-  explicit TextArea(Container &parent, std::string_view text = {}, const Char &background = InheritBackground):
-  TextInput{parent, text, background}
+  explicit TextArea(SurfaceHost &host, std::string_view text = {}, const Char &background = InheritBackground):
+  TextInput{host, text, background}
   {
     layoutChanged();
     render();

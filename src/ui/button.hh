@@ -24,19 +24,19 @@ struct Button: Label {
   ///
   /// Create Button with an explicit area
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      text        The text to display
   /// @param      background  The background
-  Button(Container &parent, const Rectangle &area, const Text &text = {}, const Char &background = InheritBackground);
+  Button(SurfaceHost &host, const Rectangle &area, const Text &text = {}, const Char &background = InheritBackground);
 
   ///
   /// Create Button with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      text        The text to display
   /// @param      background  The background
-  explicit Button(Container &parent, const Text &text = {}, const Char &background = InheritBackground);
+  explicit Button(SurfaceHost &host, const Text &text = {}, const Char &background = InheritBackground);
 
   Button(const Button &) = delete;
 

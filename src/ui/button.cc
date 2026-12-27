@@ -5,8 +5,8 @@
 
 namespace jwezel::ui {
 
-Button::Button(Container &parent, const Rectangle &area, const Text &text, const Char &background):
-Label{parent, area, text, background}
+Button::Button(SurfaceHost &host, const Rectangle &area, const Text &text, const Char &background):
+Label{host, area, text, background}
 {
   render();
   registerHandlers();
@@ -14,8 +14,8 @@ Label{parent, area, text, background}
   layoutChanged(); // the brackets make it wider than its text
 }
 
-Button::Button(Container &parent, const Text &text, const Char &background):
-Label{parent, text, background}
+Button::Button(SurfaceHost &host, const Text &text, const Char &background):
+Label{host, text, background}
 {
   render();
   registerHandlers();

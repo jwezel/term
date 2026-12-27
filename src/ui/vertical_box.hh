@@ -12,8 +12,12 @@ namespace jwezel::ui {
 /// the height is shared: a fit child gets its preferred height, the stretching ones share what is left.
 ///
 /// The layout is supplied in the constructor and fixed for the lifetime of the box. An area of `RectangleDefault`
-/// leaves the area to the parent layout.
+/// leaves the area to the host or parent layout.
 struct VerticalBox: Box {
+  VerticalBox(SurfaceHost &host, const Rectangle &area, const BoxLayout &layout = {}):
+  Box{host, area, layout, Orientation::vertical}
+  {}
+
   VerticalBox(Container &parent, const Rectangle &area, const BoxLayout &layout = {}):
   Box{parent, area, layout, Orientation::vertical}
   {}

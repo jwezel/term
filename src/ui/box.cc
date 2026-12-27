@@ -1,18 +1,55 @@
 #include "box.hh"
+#include "surface_host.hh"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
 namespace jwezel::ui {
 
+Box::Box(SurfaceHost &host, const Rectangle &area, const BoxLayout &layout, Orientation orientation):
+Container{nullptr},
+area_{area},
+layout_{layout},
+orientation_{orientation},
+host_{&host}
+{
+  layoutManaged(area == RectangleDefault);
+  if (layoutManaged()) {
+    const auto content{host.contentArea()};
+    if (content.width() > 0 and content.height() > 0) {
+      area_ = content;
+    }
+  }
+  geometryListener_ = host.addGeometryListener([this] {
+    // A box added to another layout is positioned by that parent; host geometry must not reset it.
+    if (layoutParent() != nullptr or host_ == nullptr) {
+      return;
+    }
+    if (layoutManaged()) {
+      const auto content{host_->contentArea()};
+      if (content.width() > 0 and content.height() > 0) {
+        area_ = content;
+      }
+    }
+    this->layout();
+  });
+}
+
 Box::Box(Container &parent, const Rectangle &area, const BoxLayout &layout, Orientation orientation):
-Container{&parent},
+Container{nullptr},
 area_{area},
 layout_{layout},
 orientation_{orientation}
 {
   layoutManaged(area == RectangleDefault);
   parent.add(*this);
+}
+
+Box::~Box() {
+  if (host_ != nullptr) {
+    host_->removeGeometryListener(geometryListener_);
+  }
 }
 
 auto Box::add(Element &child) -> Container & {
@@ -132,7 +169,9 @@ void Box::layout() {
       }
     };
     offset = toDim(offset + length + static_cast<Dim>(layout_.spacing));
-    ordered_[static_cast<size_t>(i)]->move(childArea);
+    if (ordered_[static_cast<size_t>(i)]->bounds() != childArea) {
+      ordered_[static_cast<size_t>(i)]->move(childArea);
+    }
   }
 }
 

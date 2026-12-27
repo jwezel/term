@@ -165,12 +165,12 @@ void paintScrollBar(
 }
 
 ScrollBar::ScrollBar(
-  Container &parent,
+  SurfaceHost &host,
   const Rectangle &area,
   ScrollOrientation orientation,
   const Char &background
 ):
-Widget{area, background, parent},
+Widget{area, background, host},
 orientation_{orientation}
 {
   focusPolicy(FocusPolicy::none);
@@ -178,8 +178,8 @@ orientation_{orientation}
   render();
 }
 
-ScrollBar::ScrollBar(Container &parent, ScrollOrientation orientation, const Char &background):
-ScrollBar{parent, RectangleDefault, orientation, background}
+ScrollBar::ScrollBar(SurfaceHost &host, ScrollOrientation orientation, const Char &background):
+ScrollBar{host, RectangleDefault, orientation, background}
 {}
 
 void ScrollBar::set(Dim content, Dim viewport, Dim offset) {

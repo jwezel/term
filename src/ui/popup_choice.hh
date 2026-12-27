@@ -27,17 +27,17 @@ struct PopupChoice: Widget {
   ///
   /// Create PopupChoice with an explicit area
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      background  The background
-  PopupChoice(Container &parent, const Rectangle &area, const Char &background = InheritBackground);
+  PopupChoice(SurfaceHost &host, const Rectangle &area, const Char &background = InheritBackground);
 
   ///
   /// Create PopupChoice with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      background  The background
-  explicit PopupChoice(Container &parent, const Char &background = InheritBackground);
+  explicit PopupChoice(SurfaceHost &host, const Char &background = InheritBackground);
 
   PopupChoice(const PopupChoice &) = delete;
 

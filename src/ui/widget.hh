@@ -2,6 +2,7 @@
 
 #include "action.hh"
 #include "color_style.hh"
+#include "surface_host.hh"
 #include "ui/element.hh"
 #include "ui_style.hh"
 
@@ -53,16 +54,22 @@ inline const Char InheritBackground{NoneRune};
 struct Widget: TextElement, ui::Element, ActionHost
 {
   ///
-  /// Create a widget
+  /// Create a widget attached directly to a host Surface
   ///
-  /// @param      area       The area, relative to the content of the root
+  /// @param      area       The area, relative to the host content
   /// @param      background The background
-  /// @param      parent     The parent container
+  /// @param      host       The host Surface and root context
   Widget(
     const Rectangle &area,
     const Char &background,
-    Container &parent
+    SurfaceHost &host
   );
+
+  /// Get the root of the widget through its host
+  [[nodiscard]] auto root() -> Root * override;
+
+  /// Get the host Surface and context of the widget
+  [[nodiscard]] auto surfaceHost() -> SurfaceHost &;
 
   void move(const Rectangle &area) override;
 
@@ -208,7 +215,8 @@ struct Widget: TextElement, ui::Element, ActionHost
 
 
   private:
-  Rectangle bounds_; // area relative to the content of the root
+  SurfaceHost *host_;
+  Rectangle bounds_; // area relative to the host content
   FocusPolicy focusPolicy_{FocusPolicy::strong};
   ContentAlignment horizontalAlignment_{ContentAlignment::begin};
   ContentAlignment verticalAlignment_{ContentAlignment::begin};

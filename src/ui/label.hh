@@ -15,19 +15,19 @@ struct Label: Widget {
   ///
   /// Create Label with an explicit area
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      text        The text to display
   /// @param      background  The background
-  Label(Container &parent, const Rectangle &area, const Text &text = {}, const Char &background = InheritBackground);
+  Label(SurfaceHost &host, const Rectangle &area, const Text &text = {}, const Char &background = InheritBackground);
 
   ///
   /// Create Label with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      text        The text to display
   /// @param      background  The background
-  explicit Label(Container &parent, const Text &text = {}, const Char &background = InheritBackground);
+  explicit Label(SurfaceHost &host, const Text &text = {}, const Char &background = InheritBackground);
 
   Label(const Label &) = delete;
 

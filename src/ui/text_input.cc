@@ -9,15 +9,15 @@
 
 namespace jwezel::ui {
 
-TextInput::TextInput(Container &parent, const Rectangle &area, std::string_view text, const Char &background):
-Widget{area, background, parent},
+TextInput::TextInput(SurfaceHost &host, const Rectangle &area, std::string_view text, const Char &background):
+Widget{area, background, host},
 buffer_{text}
 {
   start();
 }
 
-TextInput::TextInput(Container &parent, std::string_view text, const Char &background):
-Widget{RectangleDefault, background, parent},
+TextInput::TextInput(SurfaceHost &host, std::string_view text, const Char &background):
+Widget{RectangleDefault, background, host},
 buffer_{text}
 {
   start();
@@ -491,10 +491,10 @@ auto TextInput::caret() const -> std::optional<Vector> {
   ) {
     return std::nullopt;
   }
-  // The caret is asked for by the display, so it is in display coordinates: a widget inside the content is mapped
-  // through the client area and the window of the root it is in
-  auto *root{const_cast<TextInput &>(*this).root()}; // the root is only asked where the widget is drawn
-  const auto position{area().position() + root->host().area().position()};
+  // The caret is asked for by the display, so it is in display coordinates: translate the surface position through
+  // the widget's host
+  auto &host{const_cast<TextInput &>(*this).surfaceHost()};
+  const auto position{host.displayPosition(area().position())};
   const auto offset{alignmentOffset()};
   return Vector{
     toDim(position.x() + offset.x() + cursor_.x() - scrollX_),

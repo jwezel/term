@@ -16,18 +16,20 @@ also manages itself with the mouse: its title bar drags it, and its left, right,
 ## UI layer
 
 `Ui` binds the terminal to UI roots. A `ui::Window` is both a `jwezel::Window` (the terminal window) and a `Root`
-(the UI tree); widgets are elements on the terminal window's own content surface, offset by the content origin that
-the `ui::Window`'s decoration insets define. The `ui::Window` draws its frame into the terminal window's own text;
-widgets sit above the frame on the same surface. Containers manage relationships and boxes compute geometry. The
-`ui::Window` translates the terminal window's focus, geometry, and input events into the widget tree.
+(the UI host); widgets are elements on the terminal window's own content surface, offset by the content origin that
+the `ui::Window`'s decoration insets define. A `Root` is a `SurfaceHost`, not a `Container`: widgets attach directly to
+its Surface and reach the root through the host. The `ui::Window` draws its frame into the terminal window's own text;
+widgets sit above the frame on the same surface. Optional layout containers (`Box`) compute geometry only; they never
+host surfaces, provide root context, or participate in widget lifetime. The `ui::Window` translates the terminal
+window's focus, geometry, and input events for the widgets attached to its host Surface.
 
 ## Event path
 
 Keyboard and mouse input is decoded by `Keyboard` and read by `Terminal`. The terminal routes it to the focused
-terminal window, whose `ui::Window` root routes it through the focused widget and its ancestors. A handler that
-returns `true` consumes an input event. When input is not consumed, `ui::Window` and widget `Action`s can trigger
-shortcuts such as Enter and Escape. Typed widget events are emitted separately for observers of actions such as a
-button press or text acceptance.
+terminal window, whose `ui::Window` root routes it to the widget at the display position or to the focused widget. A
+handler that returns `true` consumes an input event. When input is not consumed, `ui::Window` and widget `Action`s can
+trigger shortcuts such as Enter and Escape. Typed widget events are emitted separately for observers of actions such as
+a button press or text acceptance.
 
 A terminal window can be transient to another one: the transient never takes the terminal focus, and while its owner
 has the focus the terminal routes input that lands on the transient to it. This is how a popup's terminal window

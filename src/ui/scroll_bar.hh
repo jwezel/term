@@ -168,12 +168,12 @@ struct ScrollBar: Widget {
   ///
   /// Create ScrollBar with an explicit area
   ///
-  /// @param      parent       The parent container
+  /// @param      host       The host Surface and root context
   /// @param      area         The area
   /// @param      orientation  The orientation
   /// @param      background   The background
   ScrollBar(
-    Container &parent,
+    SurfaceHost &host,
     const Rectangle &area,
     ScrollOrientation orientation = ScrollOrientation::vertical,
     const Char &background = InheritBackground
@@ -182,11 +182,11 @@ struct ScrollBar: Widget {
   ///
   /// Create ScrollBar with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent       The parent container
+  /// @param      host       The host Surface and root context
   /// @param      orientation  The orientation
   /// @param      background   The background
   explicit ScrollBar(
-    Container &parent,
+    SurfaceHost &host,
     ScrollOrientation orientation = ScrollOrientation::vertical,
     const Char &background = InheritBackground
   );

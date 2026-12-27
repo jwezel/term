@@ -2,19 +2,24 @@
 
 ## Elements, containers, and lifetime
 
-`jwezel::ui::Element` is the common base for UI objects. A `Container` provides a parent relationship and a place for
-children; a `Root` connects a tree to a window and its input/focus state. These relationships are non-owning. Declare
-parents before children so children are destroyed first, or otherwise ensure every parent outlives its children.
+`jwezel::ui::Element` is the common base for UI objects that participate in layout or events. A `SurfaceHost` (a
+`Root` for a window or desktop) provides the host Surface, root context, and geometry; widgets are created with that
+host and attach directly to its Surface. `Container` is an optional layout-only helper (for example `Box`); it has no
+Surface, root, event, or lifetime role. Parent/layout relationships are non-owning. Declare parents before children so
+children are destroyed first, or otherwise ensure every parent outlives its children.
 
-Widgets are ordinary, non-copyable C++ values. Their constructors register them with their parent, and their
-destructors unregister them. Do not put an owning `unique_ptr` or raw owning pointer into a parent container.
+Widgets are ordinary, non-copyable C++ values. They know their host Surface and root directly; their constructors
+attach their `TextElement` to the host Surface and enroll them with the root, and their destructors detach them and
+forget them. An optional layout (a `Box`) registers a widget with `box.add(widget)` after construction; a widget never
+needs a `Container` parent. Do not put an owning `unique_ptr` or raw owning pointer into a layout container.
 
 ## Geometry and preferred size
 
 `jwezel::Vector` represents a position or size; `jwezel::Rectangle` uses half-open bounds `[x1, x2) × [y1, y2)`. UI
-widget coordinates are relative to their window's content area. A window's terminal area is relative to the display.
-`Element::bounds()` reports the content-relative area, while `TextElement::area()` is the window-relative area on
-the surface (bounds offset by the decoration insets).
+widget coordinates are relative to their host content area. A window's terminal area is relative to the display.
+`Element::bounds()` reports host-content-relative area, while `TextElement::area()` is the window-surface area
+(offset by the host content origin or other host origin). A `SurfaceHost` maps host coordinates to display
+coordinates (`displayPosition()`); layout containers do not transform coordinates.
 
 Widgets are elements on the window's own content surface. The window draws its frame into its own text; widgets sit
 above it, offset by the content origin that the decoration insets define. The window clips them to its area, so a
@@ -162,3 +167,8 @@ moves it; programmatic `set()` calls are silent, like other programmatic changes
 terminal: they render cells into their own element buffers on the window's surface, the surface composes the visible
 fragments, and `Display` is the only component that turns them into terminal output. Keeping this boundary centralized
 makes terminal state restoration predictable and testable.
+
+`Display` keeps a logical screen and presents the difference to the terminal on `Display::flush()`. The event loop
+calls `flush()` at the start of the terminal loop and after each event or posted work item, so widget construction and
+layout intermediate states are never written to the terminal individually. Applications render widgets normally and do
+not manage batches; manual loops using `Terminal::event()` call `display().flush()` after each turn.

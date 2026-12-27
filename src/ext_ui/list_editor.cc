@@ -4,9 +4,9 @@
 
 namespace jwezel::ui {
 
-ListEditor::ListEditor(Container &parent, std::vector<Text> choices, std::vector<Text> selected):
+ListEditor::ListEditor(SurfaceHost &host, std::vector<Text> choices, std::vector<Text> selected):
 HorizontalBox{
-  parent,
+  host,
   RectangleDefault,
   BoxLayout{
     .weights = {1., 0.},
@@ -16,7 +16,7 @@ HorizontalBox{
   }
 },
 choices_{std::move(choices)},
-list_{*this, listSource<ListIndex>(choices_), SelectionMode::multiple},
+list_{host, listSource<ListIndex>(choices_), SelectionMode::multiple},
 controls_{
   *this,
   RectangleDefault,
@@ -27,7 +27,7 @@ controls_{
     .spacing = 0
   }
 },
-input_{controls_},
+input_{host},
 buttons_{
   controls_,
   RectangleDefault,
@@ -38,10 +38,19 @@ buttons_{
     .spacing = 1
   }
 },
-addButton_{buttons_, Text{"Add"}},
-editButton_{buttons_, Text{"Edit"}},
-removeButton_{buttons_, Text{"Remove"}}
+addButton_{host, Text{"Add"}},
+editButton_{host, Text{"Edit"}},
+removeButton_{host, Text{"Remove"}}
 {
+  controls_.remove(buttons_);
+  controls_.add(input_);
+  controls_.add(buttons_);
+  buttons_.add(addButton_);
+  buttons_.add(editButton_);
+  buttons_.add(removeButton_);
+  this->remove(controls_);
+  this->add(list_);
+  this->add(controls_);
   list_.maxRows(2);
   for (const auto &value: selected) {
     const auto found{std::find(choices_.begin(), choices_.end(), value)};

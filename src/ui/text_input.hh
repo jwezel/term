@@ -48,19 +48,19 @@ struct TextInput: Widget {
   ///
   /// Create TextInput with an explicit area
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      text        The initial text, in UTF-8; the cursor is behind it
   /// @param      background  The background
-  TextInput(Container &parent, const Rectangle &area, std::string_view text = {}, const Char &background = InheritBackground);
+  TextInput(SurfaceHost &host, const Rectangle &area, std::string_view text = {}, const Char &background = InheritBackground);
 
   ///
   /// Create TextInput with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      text        The initial text, in UTF-8; the cursor is behind it
   /// @param      background  The background
-  explicit TextInput(Container &parent, std::string_view text = {}, const Char &background = InheritBackground);
+  explicit TextInput(SurfaceHost &host, std::string_view text = {}, const Char &background = InheritBackground);
 
   TextInput(const TextInput &) = delete;
 

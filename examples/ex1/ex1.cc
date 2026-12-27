@@ -63,6 +63,7 @@ auto main(int /*unused*/, char * /*unused*/[]) -> int {
   ws[cw]->box(Box{{Vector{0, 0}, VectorMax}, 2});
   ws[cw]->write(Vector{1, 0}, Text(format("Window {}", ws.size()), RgbRed, RgbGray7, bold, mix));
   term.desktop().write(Vector{0, 0}, Text("Desktop", RgbWhite, RgbNone, {}, mix));
+  term.display().flush();
   while (true) {
     auto event{term.event()};
     if (event.type() == jwezel::KeyEvent::type_) {
@@ -255,6 +256,7 @@ auto main(int /*unused*/, char * /*unused*/[]) -> int {
     } else {
       term.display().write("\a");
     }
+    term.display().flush();
   }
   end:
   return result;

@@ -11,6 +11,10 @@ namespace jwezel::ui {
 /// the box. Children stretch across the full height and share the width
 /// according to their weights.
 struct HorizontalBox: Box {
+  HorizontalBox(SurfaceHost &host, const Rectangle &area, const BoxLayout &layout = {}):
+  Box{host, area, layout, Orientation::horizontal}
+  {}
+
   HorizontalBox(Container &parent, const Rectangle &area, const BoxLayout &layout = {}):
   Box{parent, area, layout, Orientation::horizontal}
   {}

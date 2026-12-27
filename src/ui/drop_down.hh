@@ -20,13 +20,13 @@ struct DropDown: PopupChoice {
   ///
   /// Create DropDown with an explicit area
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      area        The area
   /// @param      items       The items
   /// @param      selected    Index of the selected item
   /// @param      background  The background
   DropDown(
-    Container &parent,
+    SurfaceHost &host,
     const Rectangle &area,
     const std::vector<Text> &items = {},
     ListIndex selected = 0,
@@ -36,12 +36,12 @@ struct DropDown: PopupChoice {
   ///
   /// Create DropDown with its area assigned by the parent layout (e.g. a Box)
   ///
-  /// @param      parent      The parent container
+  /// @param      host      The host Surface and root context
   /// @param      items       The items
   /// @param      selected    Index of the selected item
   /// @param      background  The background
   explicit DropDown(
-    Container &parent,
+    SurfaceHost &host,
     const std::vector<Text> &items = {},
     ListIndex selected = 0,
     const Char &background = InheritBackground
