@@ -1,0 +1,189 @@
+#pragma once
+
+#include "list_source.hh"
+
+#include <concepts>
+#include <functional>
+#include <memory>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace jwezel::ui {
+
+/// A row of table cell texts
+using TableRow = std::vector<Text>;
+
+/// Default index type of a table source
+using TableIndex = ListIndex;
+
+/// Whether a type is a row of table cells
+template<class R>
+concept TableRowLike =
+  requires(const R &row, std::size_t index) {
+    { row.size() } -> std::convertible_to<std::size_t>;
+    { row[index] } -> std::convertible_to<Text>;
+  };
+
+/// Whether a type is a table source
+template<class S>
+concept TableSourceLike =
+  std::signed_integral<SourceIndex<S>> and
+  requires(const S &source, SourceIndex<S> index) {
+    { source.row(index) } -> TableRowLike;
+  };
+
+/// Copy a row-like object into a table row
+template<TableRowLike R>
+auto toTableRow(const R &row) -> TableRow {
+  TableRow result;
+  result.reserve(static_cast<std::size_t>(row.size()));
+  for (std::size_t index = 0; index < static_cast<std::size_t>(row.size()); ++index) {
+    result.push_back(row[index]);
+  }
+  return result;
+}
+
+/// Get a cell from a row, returning an empty text for a missing cell
+[[nodiscard]] inline auto tableCell(const TableRow &row, Dim column) -> Text {
+  if (column < 0 or static_cast<std::size_t>(column) >= row.size()) {
+    return {};
+  }
+  return row[static_cast<std::size_t>(column)];
+}
+
+/// A table source as a value: the two functions a table needs, owned by the widget
+///
+/// This is the layer `Table` stores. It can wrap a duck-typed source, a `TableSourceInterface`, a vector of rows, or
+/// two lambdas. Adapters that take a reference keep a weak reference; the source must outlive the table.
+///
+/// @tparam     Index  The index type
+template<std::signed_integral Index = TableIndex>
+class TableSource {
+  public:
+  /// Function that reports the number of rows.
+  using SizeFunction = std::function<Index()>;
+
+  /// Function that returns one row.
+  using RowFunction = std::function<TableRow(Index)>;
+
+  TableSource() = default;
+
+  /// Create TableSource
+  ///
+  /// @param[in]  size  The function that reports the number of rows
+  /// @param[in]  row   The function that returns one row
+  TableSource(SizeFunction size, RowFunction row):
+  size_{std::move(size)},
+  row_{std::move(row)}
+  {}
+
+  /// Get the number of rows
+  [[nodiscard]] auto size() const -> Index {
+    return size_? size_(): Index{0};
+  }
+
+  /// Get a row
+  ///
+  /// The index must be in `[0, size())`; the source defines what happens otherwise.
+  [[nodiscard]] auto row(Index index) const -> TableRow {
+    return row_? row_(index): TableRow{};
+  }
+
+  /// Get a row; the same as `row`
+  [[nodiscard]] auto operator[](Index index) const -> TableRow {
+    return row(index);
+  }
+
+  private:
+  SizeFunction size_;
+  RowFunction row_;
+};
+
+/// A table source that is an object with virtual functions, for run-time polymorphism
+///
+/// Adapt it with `tableSource(source)`, which keeps a weak reference; the source must outlive the table.
+///
+/// @tparam     Index  The index type
+template<std::signed_integral Index = TableIndex>
+struct TableSourceInterface {
+  virtual ~TableSourceInterface() = default;
+
+  [[nodiscard]] virtual auto size() const -> Index = 0;
+
+  [[nodiscard]] virtual auto row(Index index) const -> TableRow = 0;
+};
+
+/// Adapt a duck-typed table source
+///
+/// The source must outlive the table. Its `size()` return type selects the index type.
+///
+/// @param[in]  source  The source
+template<class S>
+  requires TableSourceLike<S>
+auto tableSource(const S &source) -> TableSource<SourceIndex<S>> {
+  using Index = SourceIndex<S>;
+  return TableSource<Index>{
+    [&source] { return source.size(); },
+    [&source](Index index) { return toTableRow(source.row(index)); }
+  };
+}
+
+/// Make a non-owning source view of a vector of rows
+///
+/// @param[in]  rows  The rows
+template<std::signed_integral Index = TableIndex>
+auto tableSource(const std::vector<TableRow> &rows) -> TableSource<Index> {
+  return TableSource<Index>{
+    [&rows] { return toListIndex<Index>(rows.size()); },
+    [&rows](Index index) { return rows[static_cast<std::size_t>(index)]; }
+  };
+}
+
+/// Make a source that owns its rows
+///
+/// @param[in]  rows  The rows
+template<std::signed_integral Index = TableIndex>
+auto ownedTableSource(std::vector<TableRow> rows) -> TableSource<Index> {
+  auto owned{std::make_shared<const std::vector<TableRow>>(std::move(rows))};
+  return TableSource<Index>{
+    [owned] { return toListIndex<Index>(owned->size()); },
+    [owned](Index index) { return (*owned)[static_cast<std::size_t>(index)]; }
+  };
+}
+
+/// Adapt a virtual table source
+///
+/// The source must outlive the table.
+///
+/// @param[in]  source  The source
+template<std::signed_integral Index>
+auto tableSource(TableSourceInterface<Index> &source) -> TableSource<Index> {
+  return TableSource<Index>{
+    [&source] { return source.size(); },
+    [&source](Index index) { return source.row(index); }
+  };
+}
+
+/// Make a source from a size function and a row function
+///
+/// The index type is the result type of the size function.
+///
+/// @param[in]  size  The size function
+/// @param[in]  row   The row function
+template<class Size, class Row>
+  requires std::signed_integral<std::invoke_result_t<Size>> and
+           requires(Row row, std::invoke_result_t<Size> index) {
+             { row(index) } -> TableRowLike;
+           }
+auto tableSource(Size size, Row row) -> TableSource<std::invoke_result_t<Size>> {
+  using Index = std::invoke_result_t<Size>;
+  return TableSource<Index>{
+    std::function<Index()>{std::move(size)},
+    std::function<TableRow(Index)>{
+      [row = std::move(row)](Index index) { return toTableRow(row(index)); }
+    }
+  };
+}
+
+} // namespace jwezel::ui

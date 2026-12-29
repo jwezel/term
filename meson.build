@@ -102,6 +102,7 @@ headers = [
   'src/ui/selection.hh',
   'src/ui/surface_host.hh',
   'src/ui/tab_view.hh',
+  'src/ui/table_source.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
   'src/ui/text_input.hh',
@@ -163,6 +164,7 @@ test_exe = executable(
   'test/ui/test_ui.cc',
   'test/ui/test_layout_weights.cc',
   'test/ui/test_tab_view.cc',
+  'test/ui/test_table.cc',
   link_with: shlib,
   dependencies: [test_dep, lib_dep],
   include_directories: lib_incdir
