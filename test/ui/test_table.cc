@@ -153,6 +153,10 @@ TEST_CASE("Table") {
     send(inputWrite, "\x1b[<0;1;2m");
     term.runEvent();
     CHECK_EQ(table.current(), i2{0});
+    table.select(-1);
+    CHECK_EQ(table.current(), i2{-1});
+    table.select(0);
+    CHECK_EQ(table.current(), i2{0});
   }
 
   SUBCASE("Table header stays fixed while body scrolls") {
@@ -181,6 +185,118 @@ TEST_CASE("Table") {
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 9, 1}]}, std::string{"Name  Age\n"});
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 9, 2}]}, std::string{"Bob   4  \n"});
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 2, 9, 3}]}, std::string{"Carol 7  \n"});
+  }
+
+  SUBCASE("Table honors explicit widths and grows and shrinks columns") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TableRow> rows{{Text{"A"}, Text{"B"}}};
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 20, 5},
+      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableRow{Text{"Name"}, Text{"Age"}},
+      std::vector<jwezel::Dim>{8, 6}
+    };
+    CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{8, 6}));
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 15, 1}]}, std::string{"Name     Age   \n"});
+
+    jwezel::ui::Table narrow{
+      w1,
+      Rectangle{0, 0, 20, 5},
+      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableRow{Text{"One"}, Text{"Two"}, Text{"Three"}},
+      std::vector<jwezel::Dim>{5}
+    };
+    CHECK(narrow.columnWidths() == (std::vector<jwezel::Dim>{5}));
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 5, 1}]}, std::string{"One  \n"});
+
+    jwezel::ui::Table dynamic{
+      w1,
+      Rectangle{0, 0, 20, 5},
+      jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+        {Text{"A"}, Text{"B"}}
+      })
+    };
+    CHECK_EQ(dynamic.columnCount(), 2);
+    CHECK_EQ(dynamic.delegate().columnCount(), 2);
+    dynamic.source(jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+      {Text{"X"}, Text{"Y"}, Text{"Z"}}
+    }));
+    CHECK_EQ(dynamic.columnCount(), 3);
+    CHECK_EQ(dynamic.delegate().columnCount(), 3);
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 18, 1}]}.substr(0, 5), std::string{"X Y Z"});
+
+    dynamic.source(jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{{Text{"Q"}}}));
+    CHECK_EQ(dynamic.columnCount(), 1);
+    CHECK_EQ(dynamic.delegate().columnCount(), 1);
+
+    jwezel::ui::Table scanned{
+      w1,
+      Rectangle{0, 0, 20, 5},
+      jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+        {Text{"A"}}, {Text{"B"}}, {Text{"C"}, Text{"D"}}
+      })
+    };
+    scanned.preferredScanLimit(2);
+    CHECK_EQ(scanned.columnCount(), 1);
+    scanned.preferredScanLimit(3);
+    CHECK_EQ(scanned.columnCount(), 2);
+    CHECK_EQ(scanned.delegate().columnCount(), 2);
+  }
+
+  SUBCASE("Table keeps the current row visible when row height changes") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    std::vector<jwezel::ui::TableRow> rows;
+    for (int index = 0; index < 8; ++index) {
+      rows.push_back({Text{std::to_string(index)}});
+    }
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 12, 4},
+      jwezel::ui::ownedTableSource<i2>(std::move(rows)),
+      jwezel::ui::TableRow{Text{"N"}}
+    };
+    table.current(5);
+    CHECK_EQ(table.current(), i2{5});
+    CHECK_EQ(table.rows(), 3);
+    table.rowHeight(2);
+    CHECK_EQ(table.rows(), 1);
+    CHECK_EQ(table.first(), i2{5});
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 4, 3}]}, std::string{"5   \n    \n"});
+  }
+
+  SUBCASE("Table scrollbar track pages and thumb drags") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TableRow> rows{
+      {Text{"A"}}, {Text{"B"}}, {Text{"C"}}, {Text{"D"}}
+    };
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 20, 3},
+      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableRow{Text{"N"}}
+    };
+    CHECK(table.hasScrollBar());
+    send(inputWrite, "\x1b[<0;20;3M"); // scrollbar track after thumb at body cell row 2
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;20;3m");
+    term.runEvent();
+    CHECK_EQ(table.first(), i2{2});
+    table.scroll(-2);
+    CHECK_EQ(table.first(), i2{0});
+    send(inputWrite, "\x1b[<0;20;2M"); // thumb at body cell row 1
+    term.runEvent();
+    send(inputWrite, "\x1b[<32;20;3M"); // drag down one cell
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;20;3m");
+    term.runEvent();
+    CHECK_EQ(table.first(), i2{2});
   }
 
   SUBCASE("Table delegate draws columns as nested vertical and horizontal boxes") {
@@ -216,6 +332,19 @@ TEST_CASE("Table") {
     delegate.place(Rectangle{0, 0, 12, 2});
     delegate.paintRow(jwezel::ui::TableRow{}, {}, 2);
     CHECK_EQ(std::string{delegate.text()}, std::string{"A  B   C    \n       D    \n"});
+
+    const std::vector<jwezel::ui::TableRow> rows{{Text{"1"}, Text{"2"}}};
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 12, 3},
+      jwezel::ui::tableSource<i2>(rows),
+      delegate,
+      jwezel::ui::TableRow{},
+      std::vector<jwezel::Dim>{3, 1},
+      ' '_C
+    };
+    table.rowHeight(2);
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 12, 2}]}, std::string{"A  B   C    \n       D    \n"});
   }
 
   SUBCASE("Table delegate renders rows through its ViewPort Surface") {
@@ -235,6 +364,12 @@ TEST_CASE("Table") {
     delegate.place(Rectangle{7, 3, 17, 4});
     CHECK_EQ(delegate.viewPort().area(), (Rectangle{0, 0, 10, 1}));
     CHECK_EQ(delegate.viewPort().displayOrigin(), (Vector{7, 3}));
+    delegate.columns({6, 2});
+    CHECK_EQ(delegate.viewPort().area().width(), 9);
+    delegate.columns({5, 4});
+    delegate.columnSpacing(2);
+    CHECK_EQ(delegate.viewPort().area().width(), 11);
+    delegate.columnSpacing(1);
 
     delegate.paintHeader(jwezel::ui::TableRow{Text{"Name"}, Text{"Age"}}, {5, 4}, 1);
     CHECK_EQ(std::string{delegate.text()}, std::string{"Name  Age \n"});

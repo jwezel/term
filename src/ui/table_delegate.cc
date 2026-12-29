@@ -11,7 +11,6 @@ TableDelegate::TableDelegate(
   const std::vector<Dim> &widths,
   const Char &background
 ):
-host_{&host},
 background_{background},
 viewport_{
   &stagingSurface_,
@@ -30,19 +29,15 @@ widths_{widths}
     columnCount = 0;
   }
   widths_.resize(static_cast<std::size_t>(columnCount), 0);
-  auto x{Dim{0}};
   for (Dim index{0}; index < columnCount; ++index) {
-    const auto width{widths_[static_cast<std::size_t>(index)]};
     defaultColumns_.emplace_back(
       &viewport_.content(),
-      Rectangle{x, 0, toDim(x + width), 1},
+      Rectangle{0, 0, 0, 1},
       background_
     );
     columns_.push_back(&defaultColumns_.back());
-    x = toDim(x + width + columnSpacing_);
   }
-  const auto width{x > 0? toDim(x - columnSpacing_): Dim{0}};
-  viewport_.move(Rectangle{Vector{0, 0}, Vector{std::max<Dim>(1, width), 1}});
+  layoutColumns();
 }
 
 TableDelegate::~TableDelegate() = default;
@@ -59,20 +54,45 @@ void TableDelegate::columns(const std::vector<Dim> &widths) {
   if (widths_.size() < columns_.size()) {
     widths_.resize(columns_.size(), 0);
   }
+  layoutColumns();
+}
+
+void TableDelegate::columnSpacing(Dim spacing) {
+  columnSpacing_ = std::max<Dim>(0, spacing);
+  layoutColumns();
+}
+
+void TableDelegate::resizeColumns(Dim count) {
+  count = std::max<Dim>(0, count);
+  while (static_cast<Dim>(columns_.size()) > count) {
+    columns_.pop_back();
+    defaultColumns_.pop_back();
+  }
+  widths_.resize(static_cast<std::size_t>(count), 0);
+  while (static_cast<Dim>(columns_.size()) < count) {
+    defaultColumns_.emplace_back(
+      &viewport_.content(),
+      Rectangle{0, 0, 0, std::max<Dim>(1, viewport_.area().height())},
+      background_
+    );
+    columns_.push_back(&defaultColumns_.back());
+  }
+  layoutColumns();
+}
+
+void TableDelegate::layoutColumns() {
+  const auto height{std::max<Dim>(1, viewport_.area().height())};
   auto x{Dim{0}};
   for (std::size_t index = 0; index < columns_.size(); ++index) {
-    const auto width{widths_[index]};
-    const auto area{Rectangle{x, 0, toDim(x + width), 1}};
-    columns_[index]->move(area);
+    const auto width{index < widths_.size()? std::max<Dim>(0, widths_[index]): Dim{0}};
+    columns_[index]->move(Rectangle{x, 0, toDim(x + width), height});
     if (auto *element{dynamic_cast<jwezel::TextElement *>(columns_[index])}; element) {
       element->fill(background_, RectangleMax);
     }
     x = toDim(x + width + columnSpacing_);
   }
-}
-
-void TableDelegate::columnSpacing(Dim spacing) {
-  columnSpacing_ = std::max<Dim>(0, spacing);
+  const auto width{columns_.empty()? Dim{1}: std::max<Dim>(1, toDim(x - columnSpacing_))};
+  viewport_.move(Rectangle{Vector{0, 0}, Vector{width, height}});
 }
 
 void TableDelegate::place(const Rectangle &rowArea) {

@@ -24,7 +24,12 @@ struct SurfaceHost;
 /// body rows. Default columns are one-line `jwezel::TextElement`s positioned by the column widths; derived delegates
 /// may supply widget/box columns hosted on `viewPort()` because it is a `SurfaceHost`.
 struct TableDelegate {
-  /// Function type used to add geometry updates to the delegate staging surface.
+  /// Create a table delegate with its own staging surface and row view port
+  ///
+  /// @param[in]  host         The host Surface and root context
+  /// @param[in]  columnCount  The initial number of default columns
+  /// @param[in]  widths       Optional initial column widths
+  /// @param[in]  background   The background
   TableDelegate(
     SurfaceHost &host,
     Dim columnCount,
@@ -56,6 +61,12 @@ struct TableDelegate {
 
   /// Get the number of columns
   [[nodiscard]] auto columnCount() const -> Dim {return static_cast<Dim>(columns_.size());}
+
+  /// Resize the default column elements
+  ///
+  /// Grows or shrinks the default `TextElement` columns and updates the viewport geometry. Derived delegates that
+  /// supply their own columns should not rely on this replacing them.
+  void resizeColumns(Dim count);
 
   /// Get the width of a column
   [[nodiscard]] auto columnWidth(Dim column) const -> Dim;
@@ -116,7 +127,6 @@ struct TableDelegate {
     void move(const Rectangle &) override {}
   };
 
-  SurfaceHost *host_;
   Char background_;
   StagingDevice stagingDevice_;
   jwezel::Surface stagingSurface_{&stagingDevice_};
@@ -126,6 +136,8 @@ struct TableDelegate {
   Dim columnSpacing_{1};
   std::deque<jwezel::TextElement> defaultColumns_;
   std::vector<jwezel::Surface::Element *> columns_;
+
+  void layoutColumns();
 };
 
 } // namespace jwezel::ui

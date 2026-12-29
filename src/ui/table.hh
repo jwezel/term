@@ -68,19 +68,11 @@ struct Table: Widget {
     tableColumnCount(source_, headers_, preferredScanLimit_)},
   rowHeight_{1},
   headerHeight_{1},
-  count_{std::max<Index>(0, source_.size())},
-  delegate_{host, columnCount_, widths_, tableBackground(background, host)}
+  count_{std::max<Index>(0, source_.size())}
   {
-    refreshWidths();
-    clampState();
-    delegate_.columns(widths_);
-    if (not headers_.empty()) {
-      delegate_.paintHeader(headers_, widths_, headerHeight_);
-    }
-    render();
-    onKey([this](const jwezel::ui::Element &, const Event &event) {return handleKey(event);});
-    onMouseButton([this](const jwezel::ui::Element &, const Event &event) {return handleMouseButton(event);});
-    onMouseMove([this](const jwezel::ui::Element &, const Event &event) {return handleMouseMove(event);});
+    defaultDelegate_.emplace(host, columnCount_, widths_, tableBackground(background, host));
+    delegate_ = &*defaultDelegate_;
+    initialize();
   }
 
   /// Create Table with its area assigned by the parent layout (e.g. a Box)
@@ -98,6 +90,61 @@ struct Table: Widget {
     const Char &background = InheritBackground
   ):
   Table{host, RectangleDefault, std::move(source), std::move(headers), widths, background}
+  {}
+
+  /// Create Table using an externally owned delegate
+  ///
+  /// The delegate must outlive the table and be hosted by the same `SurfaceHost`; it is responsible for its columns
+  /// and custom painting.
+  ///
+  /// @param[in]  host        The host Surface and root context
+  /// @param[in]  area        The area in host-content coordinates
+  /// @param[in]  source      The rows
+  /// @param[in]  delegate    The row delegate, a weak reference
+  /// @param[in]  headers     Optional header row
+  /// @param[in]  widths      Optional explicit column widths
+  /// @param[in]  background  The background
+  Table(
+    SurfaceHost &host,
+    const Rectangle &area,
+    TableSource<Index> source,
+    TableDelegate &delegate,
+    TableRow headers = {},
+    const std::vector<Dim> &widths = {},
+    const Char &background = InheritBackground
+  ):
+  Widget{area, background, host},
+  source_{std::move(source)},
+  headers_{std::move(headers)},
+  widths_{widths},
+  fixedWidths_{not widths.empty()},
+  columnCount_{fixedWidths_? static_cast<Dim>(widths.size()):
+    tableColumnCount(source_, headers_, preferredScanLimit_)},
+  rowHeight_{1},
+  headerHeight_{1},
+  count_{std::max<Index>(0, source_.size())},
+  delegate_{&delegate}
+  {
+    initialize();
+  }
+
+  /// Create a layout-managed Table using an externally owned delegate
+  ///
+  /// @param[in]  host        The host Surface and root context
+  /// @param[in]  source      The rows
+  /// @param[in]  delegate    The row delegate, a weak reference
+  /// @param[in]  headers     Optional header row
+  /// @param[in]  widths      Optional explicit column widths
+  /// @param[in]  background  The background
+  Table(
+    SurfaceHost &host,
+    TableSource<Index> source,
+    TableDelegate &delegate,
+    TableRow headers = {},
+    const std::vector<Dim> &widths = {},
+    const Char &background = InheritBackground
+  ):
+  Table{host, RectangleDefault, std::move(source), delegate, std::move(headers), widths, background}
   {}
 
   Table(const Table &) = delete;
@@ -164,6 +211,7 @@ struct Table: Widget {
   void select(Index index) {
     if (count_ <= 0 or index < 0 or index >= count_) {
       current_ = static_cast<Index>(-1);
+      render();
       return;
     }
     current(index);
@@ -186,7 +234,13 @@ struct Table: Widget {
 
   /// Set the height of a body row; must be at least 1
   void rowHeight(Dim height) {
-    rowHeight_ = std::max<Dim>(1, height);
+    height = std::max<Dim>(1, height);
+    if (rowHeight_ == height) {
+      return;
+    }
+    rowHeight_ = height;
+    clampState();
+    layoutChanged();
     render();
   }
 
@@ -195,15 +249,21 @@ struct Table: Widget {
 
   /// Set the height of the header row; must be at least 1
   void headerHeight(Dim height) {
-    headerHeight_ = std::max<Dim>(1, height);
+    height = std::max<Dim>(1, height);
+    if (headerHeight_ == height) {
+      return;
+    }
+    headerHeight_ = height;
+    clampState();
+    layoutChanged();
     render();
   }
 
   /// Get the delegate
-  [[nodiscard]] auto delegate() -> TableDelegate & {return delegate_;}
+  [[nodiscard]] auto delegate() -> TableDelegate & {return *delegate_;}
 
   /// Get the delegate (const)
-  [[nodiscard]] auto delegate() const -> const TableDelegate & {return delegate_;}
+  [[nodiscard]] auto delegate() const -> const TableDelegate & {return *delegate_;}
 
   /// Get the row index at a host-content position, or -1
   [[nodiscard]] auto itemAt(const Vector &position) const -> Index {
@@ -249,8 +309,18 @@ struct Table: Widget {
   /// Set how many rows the preferred size scans for widths
   void preferredScanLimit(std::size_t limit) {
     preferredScanLimit_ = limit;
+    if (not fixedWidths_) {
+      columnCount_ = tableColumnCount(source_, headers_, preferredScanLimit_);
+    }
+    if (defaultDelegate_) {
+      defaultDelegate_->resizeColumns(columnCount_);
+    }
+    if (static_cast<Dim>(widths_.size()) < columnCount_) {
+      widths_.resize(static_cast<std::size_t>(columnCount_), 0);
+    }
     refreshWidths();
-    delegate_.columns(widths_);
+    delegate_->columns(widths_);
+    layoutChanged();
     render();
   }
 
@@ -260,12 +330,15 @@ struct Table: Widget {
     if (not fixedWidths_) {
       columnCount_ = tableColumnCount(source_, headers_, preferredScanLimit_);
     }
+    if (defaultDelegate_) {
+      defaultDelegate_->resizeColumns(columnCount_);
+    }
     if (static_cast<Dim>(widths_.size()) < columnCount_) {
       widths_.resize(static_cast<std::size_t>(columnCount_), 0);
     }
     refreshWidths();
     clampState();
-    delegate_.columns(widths_);
+    delegate_->columns(widths_);
     layoutChanged();
     render();
   }
@@ -291,7 +364,7 @@ struct Table: Widget {
     auto width{Dim{0}};
     for (std::size_t index = 0; index < widths_.size(); ++index) {
       if (index > 0) {
-        width = toDim(width + delegate_.columnSpacing());
+        width = toDim(width + delegate_->columnSpacing());
       }
       width = toDim(width + std::max<Dim>(0, widths_[index]));
     }
@@ -323,27 +396,27 @@ struct Table: Widget {
     const auto header{headerRows()};
     const auto hostBounds{bounds()};
     if (not headers_.empty()) {
-      delegate_.place(
+      delegate_->place(
         Rectangle{
           hostBounds.x1(), hostBounds.y1(),
           toDim(hostBounds.x1() + contentWidth), toDim(hostBounds.y1() + header)
         }
       );
-      delegate_.paintHeader(headers_, widths_, headerHeight_);
-      overlay(visible, delegate_.text(), Vector{0, 0});
+      delegate_->paintHeader(headers_, widths_, headerHeight_);
+      overlay(visible, delegate_->text(), Vector{0, 0});
     }
     const auto visibleRows{visibleBodyRows()};
     for (Dim rowOffset{0}; rowOffset < visibleRows; ++rowOffset) {
       const auto index{static_cast<Index>(static_cast<i8>(first_) + rowOffset)};
       const auto rowY{toDim(header + rowOffset * rowHeight_)};
-      delegate_.place(
+      delegate_->place(
         Rectangle{
           hostBounds.x1(), toDim(hostBounds.y1() + rowY),
           toDim(hostBounds.x1() + contentWidth), toDim(hostBounds.y1() + rowY + rowHeight_)
         }
       );
-      delegate_.paintRow(row(index), widths_, rowHeight_);
-      overlay(visible, delegate_.text(), Vector{0, rowY});
+      delegate_->paintRow(row(index), widths_, rowHeight_);
+      overlay(visible, delegate_->text(), Vector{0, rowY});
       const Rectangle rowArea{0, rowY, size.x(), toDim(rowY + rowHeight_)};
       if (index == current_) {
         visible.setAttr(colors()[currentRole()], rowArea, AttributeMode::replace);
@@ -352,10 +425,10 @@ struct Table: Widget {
     if (scrollbar) {
       paintScrollBar(
         visible,
-        Rectangle{toDim(size.x() - 1), header, size.x(), size.y()},
+        Rectangle{toDim(size.x() - 1), header, size.x(), toDim(header + bodyCapacity())},
         ScrollOrientation::vertical,
         scrollBarContent(),
-        visibleRows,
+        bodyCapacity(),
         scrollBarOffset(),
         scrollBarDragging_,
         uiStyle(),
@@ -366,6 +439,16 @@ struct Table: Widget {
   }
 
   private:
+  void initialize() {
+    refreshWidths();
+    clampState();
+    delegate_->columns(widths_);
+    render();
+    onKey([this](const jwezel::ui::Element &, const Event &event) {return handleKey(event);});
+    onMouseButton([this](const jwezel::ui::Element &, const Event &event) {return handleMouseButton(event);});
+    onMouseMove([this](const jwezel::ui::Element &, const Event &event) {return handleMouseMove(event);});
+  }
+
   [[nodiscard]] auto last() const -> Index {return static_cast<Index>(count_ - 1);}
 
   [[nodiscard]] auto bodyCapacity() const -> Dim {
@@ -399,6 +482,85 @@ struct Table: Widget {
     ));
   }
 
+  void setScrollBarOffset(Dim offset) {
+    const auto capacity{std::max<Dim>(1, bodyCapacity())};
+    const auto maximum{std::max<Index>(0, count_ - capacity)};
+    const auto target{static_cast<Index>(std::clamp<i8>(
+      static_cast<i8>(offset), i8{0}, static_cast<i8>(maximum)
+    ))};
+    if (first_ == target) {
+      return;
+    }
+    first_ = target;
+    render();
+  }
+
+  auto scrollBarMouseButton(const Event &event, const Vector &position) -> bool {
+    const auto &mouse{event.as<MouseButtonEvent>()};
+    if (mouse.modifiers().mod5 or mouse.button() != MouseButton::Button1) {
+      return false;
+    }
+    if (mouse.action() == MouseAction::Up and scrollBarDragging_) {
+      scrollBarDragging_ = false;
+      render();
+      return true;
+    }
+    if (not hasScrollBar()) {
+      return false;
+    }
+    const auto boundsArea{bounds()};
+    const auto header{headerRows()};
+    const auto track{bodyCapacity()};
+    const auto onBar{
+      position.x() == static_cast<Dim>(boundsArea.x2() - 1) and
+      position.y() >= toDim(boundsArea.y1() + header) and
+      position.y() < toDim(boundsArea.y1() + header + track)
+    };
+    const auto local{position.y() - boundsArea.y1() - header};
+    if (mouse.action() == MouseAction::Down) {
+      if (not onBar) {
+        return false;
+      }
+      const auto hit{scrollBarHit(track, scrollBarContent(), track, scrollBarOffset(), local)};
+      if (hit == ScrollBarHit::thumb) {
+        scrollBarDragging_ = true;
+        scrollBarDragStartOffset_ = scrollBarOffset();
+        scrollBarDragStartPosition_ = local;
+        render();
+        return true;
+      }
+      if (hit == ScrollBarHit::trackBefore or hit == ScrollBarHit::trackAfter) {
+        setScrollBarOffset(
+          scrollBarPageOffset(track, scrollBarContent(), track, scrollBarOffset(), local)
+        );
+      }
+      return true;
+    }
+    return false;
+  }
+
+  auto scrollBarMouseMove(const Vector &position) -> bool {
+    if (not scrollBarDragging_) {
+      return false;
+    }
+    if (not hasScrollBar()) {
+      scrollBarDragging_ = false;
+      return false;
+    }
+    const auto boundsArea{bounds()};
+    const auto local{position.y() - boundsArea.y1() - headerRows()};
+    const auto track{bodyCapacity()};
+    setScrollBarOffset(scrollBarDragOffset(
+      track,
+      scrollBarContent(),
+      track,
+      scrollBarDragStartOffset_,
+      scrollBarDragStartPosition_,
+      local
+    ));
+    return true;
+  }
+
   void clampState() {
     if (count_ <= 0) {
       current_ = static_cast<Index>(-1);
@@ -424,9 +586,13 @@ struct Table: Widget {
       first_ = static_cast<Index>(static_cast<i8>(current_) - capacity + 1);
     }
     first_ = std::max(first_, Index{0});
+    first_ = std::min(first_, std::max<Index>(0, count_ - capacity));
   }
 
   void refreshWidths() {
+    if (fixedWidths_) {
+      return;
+    }
     if (widths_.size() < static_cast<std::size_t>(columnCount_)) {
       widths_.resize(static_cast<std::size_t>(columnCount_), 0);
     }
@@ -434,7 +600,8 @@ struct Table: Widget {
       return;
     }
     auto widths{std::vector<Dim>(static_cast<std::size_t>(columnCount_), 0)};
-    for (Dim column{0}; column < static_cast<Dim>(headers_.size()); ++column) {
+    const auto headerColumns{std::min<Dim>(static_cast<Dim>(headers_.size()), columnCount_)};
+    for (Dim column{0}; column < headerColumns; ++column) {
       widths[static_cast<std::size_t>(column)] = std::max(
         widths[static_cast<std::size_t>(column)],
         toDim(tableCell(headers_, column).width())
@@ -528,6 +695,9 @@ struct Table: Widget {
       }
       return false;
     }
+    if (scrollBarMouseButton(event, mouse.position())) {
+      return true;
+    }
     if (mouse.button() != MouseButton::Button1) {
       return false;
     }
@@ -545,10 +715,14 @@ struct Table: Widget {
   }
 
   auto handleMouseMove(const Event &event) -> bool {
+    const auto &mouse{event.as<MouseMoveEvent>()};
+    if (scrollBarMouseMove(mouse.position())) {
+      return true;
+    }
     if (not dragging_) {
       return false;
     }
-    const auto index{itemAt(event.as<MouseMoveEvent>().position())};
+    const auto index{itemAt(mouse.position())};
     if (index < 0) {
       return true;
     }
@@ -558,19 +732,22 @@ struct Table: Widget {
 
   TableSource<Index> source_;
   TableRow headers_;
+  std::size_t preferredScanLimit_{256};
   std::vector<Dim> widths_;
   bool fixedWidths_{false};
   Dim columnCount_{0};
   Dim rowHeight_{1};
   Dim headerHeight_{1};
-  std::size_t preferredScanLimit_{256};
   Dim maxRows_{8};
   Index count_{0};
   Index current_{0};
   Index first_{0};
   bool dragging_{false};
   bool scrollBarDragging_{false};
-  TableDelegate delegate_;
+  Dim scrollBarDragStartOffset_{0};
+  Dim scrollBarDragStartPosition_{0};
+  std::optional<TableDelegate> defaultDelegate_;
+  TableDelegate *delegate_{nullptr};
 };
 
 } // namespace jwezel::ui
