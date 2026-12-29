@@ -146,6 +146,17 @@ across the ViewPort boundary; visibility and input clipping map fragments throug
 display area.
 No `Widget` visibility flag is involved.
 
+A table widget (`Table<Index>`) displays lazy rows from a `TableSource<Index>`, whose rows are sequences of cell
+`Text` values. Each table column is a `jwezel::Surface::Element` on the content surface of a `TableDelegate`'s owned
+`ViewPort`; the delegate view port is positioned at the upper-left corner of the row being painted, and the table
+copies the resulting row crop into its own canvas. Header and body rows use the same delegate view port, surface,
+column elements, and column widths, so a fixed header keeps the same column geometry while body rows scroll.
+Default columns are one-line `TextElement`s sized from headers and a bounded scan of rows (256 by default); because
+the delegate view port is a `SurfaceHost`, custom delegates may also use widget columns and nested vertical or
+horizontal `Box` layouts, which remain `Surface::Element`s on the delegate surface. The table keeps current-row
+selection, keyboard/mouse scrolling, and a vertical scrollbar on body-row overflow; `Table` never derives from
+`Container`.
+
 `FocusScope` is the general mechanism behind that plug: a scope attaches to an owning widget, is traversed right
 after it, and loops through its local weak widget order like a subroutine, leaving at its boundary; scopes attached to
 widgets inside another scope nest recursively. `FocusGroup` remains the one-Tab-stop grouping used by menus and button

@@ -1,0 +1,52 @@
+@page adr_table_widget Table widgets paint rows through a delegate ViewPort
+
+**Status:** accepted.
+
+## Context
+
+The list stack (`ListSource`, `ListView`, `ListBox`) renders each row as a single `Text` line. A table needs multiple
+columns, lazy rows, and flexible cell rendering. Rendering columns directly from the table would duplicate clipping,
+model access, and column layout logic and make it hard to compose richer column layouts.
+
+## Decision
+
+Add `TableSource<Index>` / `TableRow` in `src/ui/table_source.hh`, analogous to `ListSource`: the source reports a
+signed `size()` and returns rows through `row(index)`. Cells are `Text`; adapters cover duck-typed sources, virtual
+`TableSourceInterface`, non-owning and owned vectors, and size/row function pairs. A table scans at most a bounded
+`preferredScanLimit()` (256 by default) of rows to compute preferred column widths and caps preferred height with
+`maxRows()`.
+
+`Table` (`src/ui/table.hh`) is a focusable, scrolling widget analogous to a list widget. It owns a `TableDelegate`
+value plus lazy row state (current row, first visible row, single-row selection), keeps the header fixed above the
+body, and paints the vertical scrollbar only on body overflow.
+
+`TableDelegate` (`src/ui/table_delegate.hh/.cc`) is the row-painting seam and owns:
+
+- a private staging `jwezel::Surface` with a backdrop element,
+- its delegate `ViewPort` attached to that staging surface,
+- the column `jwezel::Surface::Element`s attached to the delegate ViewPort's content `Surface`.
+
+For each header or body row, the table positions the delegate ViewPort at the row's upper-left corner (through the
+ViewPort area and display origin) and asks the delegate to paint the header or row. The delegate updates/moves column
+`Surface::Element`s on its content Surface; the ViewPort produces the row `Text` crop, which the table composites into
+its own canvas. Header and body rows use the same delegate ViewPort, surface, column scheme, and column geometry.
+Defaults are one-line `jwezel::TextElement` columns with widths from headers/scanned cells plus one column spacing;
+row and header heights are delegate/table parameters and are not hardcoded to one line. Because the delegate ViewPort
+is a `SurfaceHost`, custom delegates can use widget columns (`Label`, etc.) and nested vertical/horizontal `Box`
+layouts; those widgets are still `Surface::Element`s on the delegate Surface and remain offscreen/non-focusable.
+
+The table never derives from `Container`; `Container` remains optional layout only. `TableDelegate` owns no terminal
+I/O and no `src/term/` changes are needed.
+
+## Consequences
+
+- Table rows can be rendered with arbitrary `Surface::Element` columns, while the default stays simple and compact.
+- Header and body column geometry cannot drift because both are painted by the same delegate over the same column
+  elements; scrolling body rows leaves the header fixed.
+- Column elements are owned by the delegate/table and must be destroyed before their ViewPort/Surface; weak
+  references in `columns()` are documented. Widget columns hosted on the delegate ViewPort are removed from the root
+  focus chain by `ViewPort::widgetAttached` and should use `FocusPolicy::none`.
+- The bounded width scan and `maxRows()` cap keep lazy sources cheap to lay out; the table requests only visible rows
+  plus the bounded width scan.
+- Delegate ViewPort positioning uses host-content row coordinates mapped through the table's `SurfaceHost`; changing
+  this contract must update both the table renderer and the delegate tests.

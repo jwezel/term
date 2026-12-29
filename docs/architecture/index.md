@@ -38,7 +38,11 @@ receives mouse clicks while the `ui::Window` that owns the popup keeps the focus
 ## List and menu path
 
 List data is provided through `ListSource<Index>`, a value adapter over a lazy source, vector, function pair, or
-runtime interface. `ListView<Index>` owns the scrolling/current/selection mechanics and asks the source only for rows
+runtime interface. `TableSource<Index>` adapts the same way onto rows of cell `Text` values; `Table` paints header
+and body rows through a `TableDelegate` whose owned `ViewPort` is positioned at each row's upper-left corner, with
+columns as `jwezel::Surface::Element`s on the delegate's content `Surface`. Default columns are one-line
+`TextElement`s with scanned widths; widget/box columns are possible because the delegate view port is a
+`SurfaceHost`. `ListView<Index>` owns the scrolling/current/selection mechanics and asks the source only for rows
 needed to render or measure it. `ListPopup` is the one-choice view shared by `DropDown` and `Menu`.
 `UiStyle::popupPlacement` controls where it opens: `inside` places it in the same `ui::Window` as its control,
 clipped to the content area and flipped above the control when there is not enough room below; `window` opens it in

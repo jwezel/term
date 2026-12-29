@@ -45,6 +45,8 @@ sources = [
   'src/ui/root.cc',
   'src/ui/scroll_bar.cc',
   'src/ui/tab_view.cc',
+  'src/ui/table_delegate.cc',
+  'src/ui/table.cc',
   'src/ui/text_buffer.cc',
   'src/ui/text_input.cc',
   'src/ui/toggle_button.cc',
@@ -102,6 +104,8 @@ headers = [
   'src/ui/selection.hh',
   'src/ui/surface_host.hh',
   'src/ui/tab_view.hh',
+  'src/ui/table.hh',
+  'src/ui/table_delegate.hh',
   'src/ui/table_source.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
@@ -236,6 +240,7 @@ if doxygen.found()
     'docs/ads/0023-grid-layout.md',
     'docs/ads/0024-view-port.md',
     'docs/ads/0025-tab-view-focus-scope.md',
+    'docs/ads/0026-table-widget.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -287,6 +292,7 @@ if doxygen.found()
     'docs/ads/0023-grid-layout.md',
     'docs/ads/0024-view-port.md',
     'docs/ads/0025-tab-view-focus-scope.md',
+    'docs/ads/0026-table-widget.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )
