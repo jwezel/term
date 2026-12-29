@@ -1,5 +1,9 @@
 #include "table_delegate.hh"
 
+#include "label.hh"
+#include "text_input.hh"
+#include "toggle_button.hh"
+
 #include <algorithm>
 #include <stdexcept>
 
@@ -8,6 +12,16 @@ namespace jwezel::ui {
 TableDelegate::TableDelegate(
   SurfaceHost &host,
   Dim columnCount,
+  const std::vector<Dim> &widths,
+  const Char &background
+):
+TableDelegate{host, columnCount, TableRowFormat{}, widths, background}
+{}
+
+TableDelegate::TableDelegate(
+  SurfaceHost &host,
+  Dim columnCount,
+  const TableRowFormat &format,
   const std::vector<Dim> &widths,
   const Char &background
 ):
@@ -20,10 +34,14 @@ viewport_{
   &host,
   Vector{0, 0}
 },
-widths_{widths}
+widths_{widths},
+format_{format}
 {
   if (columnCount < static_cast<Dim>(widths_.size())) {
     columnCount = static_cast<Dim>(widths_.size());
+  }
+  if (columnCount < tableRowFormatColumns(format_)) {
+    columnCount = tableRowFormatColumns(format_);
   }
   if (columnCount < 0) {
     columnCount = 0;
@@ -39,6 +57,14 @@ widths_{widths}
   }
   layoutColumns();
 }
+
+TableDelegate::TableDelegate(
+  SurfaceHost &host,
+  const TableRowFormat &format,
+  const Char &background
+):
+TableDelegate{host, tableRowFormatColumns(format), format, {}, background}
+{}
 
 TableDelegate::~TableDelegate() = default;
 
@@ -60,6 +86,60 @@ void TableDelegate::columns(const std::vector<Dim> &widths) {
 void TableDelegate::columnSpacing(Dim spacing) {
   columnSpacing_ = std::max<Dim>(0, spacing);
   layoutColumns();
+}
+
+void TableDelegate::rowFormat(const TableRowFormat &format) {
+  format_ = format;
+}
+
+auto TableDelegate::cellSize(Dim column, const TableCell &cell) -> Vector {
+  if (const auto entry{format_.find(column)}; entry != format_.end() and entry->second) {
+    auto *widget{entry->second};
+    const auto preferred{widget->preferredSize()};
+    if (cell.isBool() and dynamic_cast<Checkbox *>(widget)) {
+      return preferred;
+    }
+    const auto textSize{cell.text().size()};
+    return Vector{std::max(textSize.x(), preferred.x()), std::max(textSize.y(), preferred.y())};
+  }
+  if (cell.isBool()) {
+    return defaultCheckbox(column).preferredSize();
+  }
+  return cell.text().size();
+}
+
+auto TableDelegate::defaultCheckbox(Dim column) -> Checkbox & {
+  auto [position, inserted]{defaultCheckboxes_.try_emplace(column)};
+  (void)inserted;
+  if (not position->second) {
+    position->second.emplace(
+      viewport_,
+      Rectangle{0, 0, 0, 0},
+      Text{},
+      false,
+      background_
+    );
+    position->second->focusPolicy(FocusPolicy::none);
+  }
+  return *position->second;
+}
+
+void TableDelegate::hideWidget(Widget &widget) {
+  const auto area{widget.bounds()};
+  if (area.width() > 0 or area.height() > 0) {
+    widget.move(Rectangle{});
+  }
+}
+
+void TableDelegate::bindWidget(Widget &widget, const TableCell &cell) {
+  const auto cellText{cell.text()};
+  if (auto *toggle{dynamic_cast<ToggleButton *>(&widget)}; toggle) {
+    toggle->checked(cell.isBool()? cell.boolean(): cellText == Text{"true"});
+  } else if (auto *label{dynamic_cast<Label *>(&widget)}; label) {
+    label->content(cellText);
+  } else if (auto *input{dynamic_cast<TextInput *>(&widget)}; input) {
+    input->contents(static_cast<std::string>(cellText));
+  }
 }
 
 void TableDelegate::resizeColumns(Dim count) {
@@ -125,6 +205,18 @@ void TableDelegate::drawRow(const TableRow &row, const std::vector<Dim> &widths,
 
 void TableDelegate::drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height) {
   height = std::max<Dim>(0, height);
+  for (const auto &[column, widget]: format_) {
+    (void)column;
+    if (widget) {
+      hideWidget(*widget);
+    }
+  }
+  for (auto &[column, checkbox]: defaultCheckboxes_) {
+    (void)column;
+    if (checkbox) {
+      hideWidget(*checkbox);
+    }
+  }
   auto x{Dim{0}};
   for (std::size_t index = 0; index < columns_.size(); ++index) {
     const auto column{static_cast<Dim>(index)};
@@ -133,10 +225,22 @@ void TableDelegate::drawCells(const TableRow &cells, const std::vector<Dim> &wid
       columnWidth(column)};
     width = std::max<Dim>(0, width);
     auto *element{columns_[index]};
-    element->move(Rectangle{x, 0, toDim(x + width), height});
-    if (auto *textElement{dynamic_cast<jwezel::TextElement *>(element)}; textElement) {
+    const auto area{Rectangle{x, 0, toDim(x + width), height}};
+    element->move(area);
+    auto *textElement{dynamic_cast<jwezel::TextElement *>(element)};
+    if (textElement) {
       textElement->fill(background_, RectangleMax);
-      const auto cellText{tableCell(cells, column)};
+    }
+    const auto cell{tableRowCell(cells, column)};
+    if (const auto entry{format_.find(column)}; entry != format_.end() and entry->second) {
+      bindWidget(*entry->second, cell);
+      entry->second->move(area);
+    } else if (cell.isBool()) {
+      auto &checkbox{defaultCheckbox(column)};
+      checkbox.checked(cell.boolean());
+      checkbox.move(area);
+    } else if (textElement) {
+      const auto cellText{cell.text()};
       if (width > 0 and height > 0 and cellText.width() > 0) {
         textElement->write(Vector{0, 0}, cellText);
       }

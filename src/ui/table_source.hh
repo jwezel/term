@@ -6,6 +6,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -14,8 +15,39 @@
 
 namespace jwezel::ui {
 
-/// A row of table cell texts
-using TableRow = std::vector<Text>;
+/// A table cell value
+///
+/// A cell is either text or a boolean. The row format decides how a boolean cell is rendered; the default row
+/// format uses a `Checkbox` widget.
+struct TableCell {
+  TableCell() = default;
+
+  /// Create a text cell
+  TableCell(Text text): text_{std::move(text)} {}
+
+  /// Create a boolean cell
+  TableCell(bool value): boolean_{value} {}
+
+  /// Whether this is a boolean cell
+  [[nodiscard]] auto isBool() const -> bool {return boolean_.has_value();}
+
+  /// The boolean value of a boolean cell
+  [[nodiscard]] auto boolean() const -> bool {return boolean_.value_or(false);}
+
+  /// Get the text representation of the cell
+  [[nodiscard]] auto text() const -> Text {
+    return boolean_? Text{std::format("{}", *boolean_)}: text_;
+  }
+
+  auto operator==(const TableCell &) const -> bool = default;
+
+  private:
+  Text text_;
+  std::optional<bool> boolean_;
+};
+
+/// A row of table cells
+using TableRow = std::vector<TableCell>;
 
 /// Default index type of a table source
 using TableIndex = ListIndex;
@@ -23,17 +55,23 @@ using TableIndex = ListIndex;
 /// Whether a type is a table cell value
 template<class T>
 concept TableCellLike =
+  std::convertible_to<T, TableCell> or
   std::convertible_to<T, Text> or std::formattable<std::remove_cvref_t<T>, char>;
 
-/// Convert a table cell value to its displayed text
+/// Convert a table cell value to a table cell
 ///
-/// Text values are used directly; booleans and arithmetic or other std::formattable values are formatted with `{}`.
+/// Booleans become boolean cells; values convertible to `Text` are used directly and other `std::formattable`
+/// values are formatted with `{}`.
 template<TableCellLike T>
-auto tableCellText(const T &value) -> Text {
-  if constexpr (std::convertible_to<T, Text>) {
-    return Text{value};
+auto tableCellValue(const T &value) -> TableCell {
+  if constexpr (std::same_as<std::remove_cvref_t<T>, TableCell>) {
+    return value;
+  } else if constexpr (std::same_as<std::remove_cvref_t<T>, bool>) {
+    return TableCell{value};
+  } else if constexpr (std::convertible_to<T, Text>) {
+    return TableCell{Text{value}};
   } else {
-    return Text{std::format("{}", value)};
+    return TableCell{Text{std::format("{}", value)}};
   }
 }
 
@@ -69,12 +107,12 @@ auto toTableRow(const R &row) -> TableRow {
   if constexpr (IndexedTableRowLike<R>) {
     result.reserve(static_cast<std::size_t>(row.size()));
     for (std::size_t index = 0; index < static_cast<std::size_t>(row.size()); ++index) {
-      result.push_back(tableCellText(row[index]));
+      result.push_back(tableCellValue(row[index]));
     }
   } else {
     std::apply(
       [&result](const auto &...cells) {
-        (result.push_back(tableCellText(cells)), ...);
+        (result.push_back(tableCellValue(cells)), ...);
       },
       row
     );
@@ -82,12 +120,17 @@ auto toTableRow(const R &row) -> TableRow {
   return result;
 }
 
-/// Get a cell from a row, returning an empty text for a missing cell
-[[nodiscard]] inline auto tableCell(const TableRow &row, Dim column) -> Text {
+/// Get a cell from a row, returning an empty text cell for a missing cell
+[[nodiscard]] inline auto tableRowCell(const TableRow &row, Dim column) -> TableCell {
   if (column < 0 or static_cast<std::size_t>(column) >= row.size()) {
     return {};
   }
   return row[static_cast<std::size_t>(column)];
+}
+
+/// Get the text of a cell from a row, returning an empty text for a missing cell
+[[nodiscard]] inline auto tableCell(const TableRow &row, Dim column) -> Text {
+  return tableRowCell(row, column).text();
 }
 
 /// A table source as a value: the two functions a table needs, owned by the widget

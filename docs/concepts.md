@@ -147,17 +147,21 @@ display area.
 No `Widget` visibility flag is involved.
 
 A table widget (`Table<Index>`) displays lazy rows from a `TableSource<Index>`, whose rows are sequences of cell
-values; rows may be indexed or tuple-like, and cells convertible to `Text` are used directly while other
-`std::formattable` values such as `int` and `bool` are formatted with `{}`. Each table column is a
+values; rows may be indexed or tuple-like. A `TableCell` stores either text or a boolean: values convertible to
+`Text` are used directly and other `std::formattable` values such as `int` are formatted with `{}`. The row format is
+a `TableRowFormat` map of column number to `Widget *` (non-owning weak references hosted by the delegate view
+port); a column without a widget renders boolean cells with a default `Checkbox` widget and other cells as text, and
+a map entry overrides that (for example a `Checkbox` with a caption or a `Label`). Each table column is a
 `jwezel::Surface::Element` on the content surface of a `TableDelegate`'s owned
 `ViewPort`; the delegate view port is positioned at the upper-left corner of the row being painted, and the table
 copies the resulting row crop into its own canvas. Header and body rows use the same delegate view port, surface,
 column elements, and column widths, so a fixed header keeps the same column geometry while body rows scroll.
-Default columns are one-line `TextElement`s sized from headers and a bounded scan of rows (256 by default); because
-the delegate view port is a `SurfaceHost`, custom delegates may also use widget columns and nested vertical or
-horizontal `Box` layouts, which remain `Surface::Element`s on the delegate surface. The table keeps current-row
-selection, keyboard/mouse scrolling, and a vertical scrollbar on body-row overflow; `Table` never derives from
-`Container`.
+Default non-boolean columns are `TextElement`s. Column widths and row/header heights auto-size to the maximum cell
+dimension (including a format widget's preferred size) over the header and a bounded scan of rows (256 by default);
+explicit widths, `rowHeight()`, and `headerHeight()` override the automatic sizes. Because the delegate view port is
+a `SurfaceHost`, custom delegates may also use widget columns and nested vertical or horizontal `Box` layouts, which
+remain `Surface::Element`s on the delegate surface. The table keeps current-row selection, keyboard/mouse scrolling,
+and a vertical scrollbar on body-row overflow; `Table` never derives from `Container`.
 
 `FocusScope` is the general mechanism behind that plug: a scope attaches to an owning widget, is traversed right
 after it, and loops through its local weak widget order like a subroutine, leaving at its boundary; scopes attached to

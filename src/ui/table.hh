@@ -235,6 +235,7 @@ struct Table: Widget {
   /// Set the height of a body row; must be at least 1
   void rowHeight(Dim height) {
     height = std::max<Dim>(1, height);
+    rowHeightFixed_ = true;
     if (rowHeight_ == height) {
       return;
     }
@@ -250,6 +251,7 @@ struct Table: Widget {
   /// Set the height of the header row; must be at least 1
   void headerHeight(Dim height) {
     height = std::max<Dim>(1, height);
+    headerHeightFixed_ = true;
     if (headerHeight_ == height) {
       return;
     }
@@ -264,6 +266,18 @@ struct Table: Widget {
 
   /// Get the delegate (const)
   [[nodiscard]] auto delegate() const -> const TableDelegate & {return *delegate_;}
+
+  /// Get the per-column row format widgets
+  [[nodiscard]] auto rowFormat() const -> const TableRowFormat & {return delegate_->rowFormat();}
+
+  /// Set the per-column row format widgets and refresh sizes
+  ///
+  /// The widgets are weak references hosted by `delegate().viewPort()`. Columns without a widget render boolean
+  /// cells with the default `Checkbox` widget and other cells as text.
+  void rowFormat(const TableRowFormat &format) {
+    delegate_->rowFormat(format);
+    refresh();
+  }
 
   /// Get the row index at a host-content position, or -1
   [[nodiscard]] auto itemAt(const Vector &position) const -> Index {
@@ -318,7 +332,7 @@ struct Table: Widget {
     if (static_cast<Dim>(widths_.size()) < columnCount_) {
       widths_.resize(static_cast<std::size_t>(columnCount_), 0);
     }
-    refreshWidths();
+    refreshMetrics();
     delegate_->columns(widths_);
     layoutChanged();
     render();
@@ -336,7 +350,7 @@ struct Table: Widget {
     if (static_cast<Dim>(widths_.size()) < columnCount_) {
       widths_.resize(static_cast<std::size_t>(columnCount_), 0);
     }
-    refreshWidths();
+    refreshMetrics();
     clampState();
     delegate_->columns(widths_);
     layoutChanged();
@@ -440,7 +454,7 @@ struct Table: Widget {
 
   private:
   void initialize() {
-    refreshWidths();
+    refreshMetrics();
     clampState();
     delegate_->columns(widths_);
     render();
@@ -589,35 +603,55 @@ struct Table: Widget {
     first_ = std::min(first_, std::max<Index>(0, count_ - capacity));
   }
 
-  void refreshWidths() {
-    if (fixedWidths_) {
-      return;
-    }
-    if (widths_.size() < static_cast<std::size_t>(columnCount_)) {
+  void refreshMetrics() {
+    if (static_cast<Dim>(widths_.size()) < columnCount_) {
       widths_.resize(static_cast<std::size_t>(columnCount_), 0);
     }
-    if (columnCount_ <= 0) {
-      return;
-    }
-    auto widths{std::vector<Dim>(static_cast<std::size_t>(columnCount_), 0)};
+    auto widths{
+      fixedWidths_?
+      widths_:
+      std::vector<Dim>(static_cast<std::size_t>(std::max<Dim>(0, columnCount_)), 0)
+    };
+    auto bodyHeight{Dim{1}};
+    auto headerMaxHeight{Dim{1}};
     const auto headerColumns{std::min<Dim>(static_cast<Dim>(headers_.size()), columnCount_)};
     for (Dim column{0}; column < headerColumns; ++column) {
-      widths[static_cast<std::size_t>(column)] = std::max(
-        widths[static_cast<std::size_t>(column)],
-        toDim(tableCell(headers_, column).width())
-      );
+      const auto size{delegate_->cellSize(column, tableRowCell(headers_, column))};
+      if (not fixedWidths_) {
+        widths[static_cast<std::size_t>(column)] = std::max(
+          widths[static_cast<std::size_t>(column)],
+          toDim(size.x())
+        );
+      }
+      headerMaxHeight = std::max(headerMaxHeight, toDim(size.y()));
     }
     const auto scan{std::min(static_cast<std::size_t>(count_), preferredScanLimit_)};
     for (std::size_t position = 0; position < scan; ++position) {
       const auto sourceRow{source_.row(static_cast<Index>(position))};
+      auto rowHeight{Dim{1}};
       for (Dim column{0}; column < columnCount_; ++column) {
-        widths[static_cast<std::size_t>(column)] = std::max(
-          widths[static_cast<std::size_t>(column)],
-          toDim(tableCell(sourceRow, column).width())
-        );
+        const auto size{delegate_->cellSize(column, tableRowCell(sourceRow, column))};
+        if (not fixedWidths_) {
+          widths[static_cast<std::size_t>(column)] = std::max(
+            widths[static_cast<std::size_t>(column)],
+            toDim(size.x())
+          );
+        }
+        rowHeight = std::max(rowHeight, toDim(size.y()));
       }
+      bodyHeight = std::max(bodyHeight, rowHeight);
     }
-    widths_ = std::move(widths);
+    if (columnCount_ <= 0) {
+      widths_.clear();
+    } else {
+      widths_ = std::move(widths);
+    }
+    if (not rowHeightFixed_) {
+      rowHeight_ = std::max<Dim>(1, bodyHeight);
+    }
+    if (not headerHeightFixed_) {
+      headerHeight_ = std::max<Dim>(1, headerMaxHeight);
+    }
   }
 
   void moveCurrent(Index index, const Event &event) {
@@ -634,7 +668,7 @@ struct Table: Widget {
         UiEvent::causeOf(event),
         static_cast<ListIndex>(index),
         static_cast<ListIndex>(previous),
-        currentRow.empty()? Text{}: currentRow.front()
+        currentRow.empty()? Text{}: tableCell(currentRow, 0)
       }
     );
   }
@@ -675,7 +709,7 @@ struct Table: Widget {
           ActivateEvent{
             UiEvent::causeOf(event),
             static_cast<ListIndex>(currentIndex),
-            currentRow.empty()? Text{}: currentRow.front()
+            currentRow.empty()? Text{}: tableCell(currentRow, 0)
           }
         );
       }
@@ -738,6 +772,8 @@ struct Table: Widget {
   Dim columnCount_{0};
   Dim rowHeight_{1};
   Dim headerHeight_{1};
+  bool rowHeightFixed_{false};
+  bool headerHeightFixed_{false};
   Dim maxRows_{8};
   Index count_{0};
   Index current_{0};

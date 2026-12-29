@@ -11,12 +11,18 @@ model access, and column layout logic and make it hard to compose richer column 
 ## Decision
 
 Add `TableSource<Index>` / `TableRow` in `src/ui/table_source.hh`, analogous to `ListSource`: the source reports a
-signed `size()` and returns rows through `row(index)`. Cells are `Text` in the stored `TableRow`; rows may be indexed
-or tuple-like, and source cells convertible to `Text` are used directly while other `std::formattable` values such as
-`int` and `bool` are formatted with `{}`. Adapters cover duck-typed sources, virtual
+signed `size()` and returns rows through `row(index)`. `TableCell` stores either text or a boolean; rows may be
+indexed or tuple-like, and values convertible to `Text` are used directly while other `std::formattable` values such
+as `int` are formatted with `{}`. A `TableRowFormat` map keyed by column number to non-owning `Widget *` references
+specifies the row format; widgets must be hosted by the delegate `ViewPort`. Columns without a map entry render
+boolean cells with an owned default `Checkbox` widget and other cells with the default `TextElement`, so a boolean
+column is a `Checkbox` by default and remains overridable (for example with a captioned `Checkbox` or a `Label`).
+`TableDelegate::cellSize()` measures cells using the format widgets' preferred sizes; the table scans the header
+and a bounded number of rows to compute each column width and the maximum row/header height, while explicit widths,
+`rowHeight()`, and `headerHeight()` override automatic sizing. Adapters cover duck-typed sources, virtual
 `TableSourceInterface`, non-owning and owned vectors, and size/row function pairs. A table scans at most a bounded
-`preferredScanLimit()` (256 by default) of rows to compute preferred column widths and caps preferred height with
-`maxRows()`.
+`preferredScanLimit()` (256 by default) of rows to compute preferred column widths/row heights and caps preferred
+height with `maxRows()`.
 
 `Table` (`src/ui/table.hh`) is a focusable, scrolling widget analogous to a list widget. It owns a `TableDelegate`
 value plus lazy row state (current row, first visible row, single-row selection), keeps the header fixed above the
@@ -32,8 +38,11 @@ For each header or body row, the table positions the delegate ViewPort at the ro
 ViewPort area and display origin) and asks the delegate to paint the header or row. The delegate updates/moves column
 `Surface::Element`s on its content Surface; the ViewPort produces the row `Text` crop, which the table composites into
 its own canvas. Header and body rows use the same delegate ViewPort, surface, column scheme, and column geometry.
-Defaults are one-line `jwezel::TextElement` columns with widths from headers/scanned cells plus one column spacing;
-row and header heights are delegate/table parameters and are not hardcoded to one line. Because the delegate ViewPort
+Defaults are `TextElement` columns with widths from headers/scanned cells plus one column spacing; boolean cells in a
+column without a format widget use an owned `Checkbox` widget, while a `TableRowFormat` map of column number to
+`Widget *` overrides individual column formats (including boolean columns). Column widths and row/header heights
+auto-size to the maximum cell size across the header and bounded row scan (including format widgets' preferred
+sizes); explicit `widths`, `rowHeight()`, and `headerHeight()` override the automatic sizes. Because the delegate ViewPort
 is a `SurfaceHost`, custom delegates can use widget columns (`Label`, etc.) and nested vertical/horizontal `Box`
 layouts; those widgets are still `Surface::Element`s on the delegate Surface and remain offscreen/non-focusable.
 
