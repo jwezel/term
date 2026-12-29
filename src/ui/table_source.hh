@@ -3,8 +3,11 @@
 #include "list_source.hh"
 
 #include <concepts>
+#include <format>
 #include <functional>
 #include <memory>
+#include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -17,13 +20,39 @@ using TableRow = std::vector<Text>;
 /// Default index type of a table source
 using TableIndex = ListIndex;
 
+/// Whether a type is a table cell value
+template<class T>
+concept TableCellLike =
+  std::convertible_to<T, Text> or std::formattable<std::remove_cvref_t<T>, char>;
+
+/// Convert a table cell value to its displayed text
+///
+/// Text values are used directly; booleans and arithmetic or other std::formattable values are formatted with `{}`.
+template<TableCellLike T>
+auto tableCellText(const T &value) -> Text {
+  if constexpr (std::convertible_to<T, Text>) {
+    return Text{value};
+  } else {
+    return Text{std::format("{}", value)};
+  }
+}
+
 /// Whether a type is a row of table cells
 template<class R>
-concept TableRowLike =
+concept IndexedTableRowLike =
   requires(const R &row, std::size_t index) {
     { row.size() } -> std::convertible_to<std::size_t>;
-    { row[index] } -> std::convertible_to<Text>;
+    { row[index] } -> TableCellLike;
   };
+
+/// Whether a type is a tuple-like table row
+template<class R>
+concept TupleTableRowLike =
+  requires { std::tuple_size<std::remove_cvref_t<R>>::value; };
+
+/// Whether a type is a row of table cells
+template<class R>
+concept TableRowLike = IndexedTableRowLike<R> or TupleTableRowLike<R>;
 
 /// Whether a type is a table source
 template<class S>
@@ -37,9 +66,18 @@ concept TableSourceLike =
 template<TableRowLike R>
 auto toTableRow(const R &row) -> TableRow {
   TableRow result;
-  result.reserve(static_cast<std::size_t>(row.size()));
-  for (std::size_t index = 0; index < static_cast<std::size_t>(row.size()); ++index) {
-    result.push_back(row[index]);
+  if constexpr (IndexedTableRowLike<R>) {
+    result.reserve(static_cast<std::size_t>(row.size()));
+    for (std::size_t index = 0; index < static_cast<std::size_t>(row.size()); ++index) {
+      result.push_back(tableCellText(row[index]));
+    }
+  } else {
+    std::apply(
+      [&result](const auto &...cells) {
+        (result.push_back(tableCellText(cells)), ...);
+      },
+      row
+    );
   }
   return result;
 }

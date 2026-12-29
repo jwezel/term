@@ -147,7 +147,9 @@ display area.
 No `Widget` visibility flag is involved.
 
 A table widget (`Table<Index>`) displays lazy rows from a `TableSource<Index>`, whose rows are sequences of cell
-`Text` values. Each table column is a `jwezel::Surface::Element` on the content surface of a `TableDelegate`'s owned
+values; rows may be indexed or tuple-like, and cells convertible to `Text` are used directly while other
+`std::formattable` values such as `int` and `bool` are formatted with `{}`. Each table column is a
+`jwezel::Surface::Element` on the content surface of a `TableDelegate`'s owned
 `ViewPort`; the delegate view port is positioned at the upper-left corner of the row being painted, and the table
 copies the resulting row crop into its own canvas. Header and body rows use the same delegate view port, surface,
 column elements, and column widths, so a fixed header keeps the same column geometry while body rows scroll.

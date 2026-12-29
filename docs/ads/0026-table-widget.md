@@ -11,7 +11,9 @@ model access, and column layout logic and make it hard to compose richer column 
 ## Decision
 
 Add `TableSource<Index>` / `TableRow` in `src/ui/table_source.hh`, analogous to `ListSource`: the source reports a
-signed `size()` and returns rows through `row(index)`. Cells are `Text`; adapters cover duck-typed sources, virtual
+signed `size()` and returns rows through `row(index)`. Cells are `Text` in the stored `TableRow`; rows may be indexed
+or tuple-like, and source cells convertible to `Text` are used directly while other `std::formattable` values such as
+`int` and `bool` are formatted with `{}`. Adapters cover duck-typed sources, virtual
 `TableSourceInterface`, non-owning and owned vectors, and size/row function pairs. A table scans at most a bounded
 `preferredScanLimit()` (256 by default) of rows to compute preferred column widths and caps preferred height with
 `maxRows()`.

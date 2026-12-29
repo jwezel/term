@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <doctest/doctest.h>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using
@@ -124,6 +125,39 @@ TEST_CASE("Table") {
     )};
     CHECK_EQ(functions.size(), i1{1});
     CHECK(functions.row(0) == (jwezel::ui::TableRow{Text{"D"}}));
+
+    struct TypedSource {
+      [[nodiscard]] auto size() const -> i2 {return 2;}
+      [[nodiscard]] auto row(i2 index) const -> std::tuple<int, bool> {
+        return index == 0? std::tuple<int, bool>{42, true}: std::tuple<int, bool>{-7, false};
+      }
+    };
+    const TypedSource typedSource;
+    auto typed{jwezel::ui::tableSource(typedSource)};
+    CHECK(typed.row(0) == (jwezel::ui::TableRow{Text{"42"}, Text{"true"}}));
+    CHECK(typed.row(1) == (jwezel::ui::TableRow{Text{"-7"}, Text{"false"}}));
+  }
+
+  SUBCASE("Table renders int and bool typed columns") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    struct TypedSource {
+      [[nodiscard]] auto size() const -> i2 {return 2;}
+      [[nodiscard]] auto row(i2 index) const -> std::tuple<int, bool> {
+        return index == 0? std::tuple<int, bool>{42, true}: std::tuple<int, bool>{-7, false};
+      }
+    };
+    const TypedSource source;
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 12, 4},
+      jwezel::ui::tableSource(source)
+    };
+    CHECK_EQ(table.columnCount(), 2);
+    CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{2, 5}));
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 8, 1}]}, std::string{"42 true \n"});
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 8, 2}]}, std::string{"-7 false\n"});
   }
 
   SUBCASE("Table draws header and rows with columns") {
