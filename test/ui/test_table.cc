@@ -1,4 +1,5 @@
 #include "ui/box.hh"
+#include "ui/checkbox.hh"
 #include "ui/color_style.hh"
 #include "ui/decoration.hh"
 #include "ui/label.hh"
@@ -138,7 +139,7 @@ TEST_CASE("Table") {
     CHECK(typed.row(1) == (jwezel::ui::TableRow{Text{"-7"}, Text{"false"}}));
   }
 
-  SUBCASE("Table renders int and bool typed columns") {
+  SUBCASE("Table renders an int column and a bool column with a Checkbox widget") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)
     };
@@ -148,16 +149,47 @@ TEST_CASE("Table") {
         return index == 0? std::tuple<int, bool>{42, true}: std::tuple<int, bool>{-7, false};
       }
     };
+    struct CheckboxDelegate: jwezel::ui::TableDelegate {
+      explicit CheckboxDelegate(jwezel::ui::SurfaceHost &host):
+      TableDelegate{host, 0, {}, ' '_C},
+      count{viewPort(), Rectangle{0, 0, 1, 1}, Text{}, ' '_C},
+      flag{viewPort(), Rectangle{0, 0, 1, 1}, Text{}, false, ' '_C}
+      {}
+
+      protected:
+      void drawRow(const jwezel::ui::TableRow &row, const std::vector<jwezel::Dim> &widths, jwezel::Dim height) override {
+        const auto firstWidth{widths.size() > 0? widths[0]: jwezel::Dim{0}};
+        const auto secondWidth{widths.size() > 1? widths[1]: jwezel::Dim{0}};
+        count.move(Rectangle{0, 0, firstWidth, height});
+        count.content(jwezel::ui::tableCell(row, 0));
+        flag.move(
+          Rectangle{
+            jwezel::toDim(firstWidth + columnSpacing()),
+            0,
+            jwezel::toDim(firstWidth + columnSpacing() + secondWidth),
+            height
+          }
+        );
+        flag.checked(jwezel::ui::tableCell(row, 1) == Text{"true"});
+      }
+
+      jwezel::ui::Label count;
+      jwezel::ui::Checkbox flag;
+    };
     const TypedSource source;
+    CheckboxDelegate delegate{w1};
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 4},
-      jwezel::ui::tableSource(source)
+      jwezel::ui::tableSource(source),
+      delegate,
+      jwezel::ui::TableRow{},
+      std::vector<jwezel::Dim>{2, 5},
+      ' '_C
     };
     CHECK_EQ(table.columnCount(), 2);
-    CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{2, 5}));
-    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 8, 1}]}, std::string{"42 true \n"});
-    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 8, 2}]}, std::string{"-7 false\n"});
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 8, 1}]}, std::string{"42 [✓]  \n"});
+    CHECK_EQ(std::string{term.display().text()[Rectangle{0, 1, 8, 2}]}, std::string{"-7 [ ]  \n"});
   }
 
   SUBCASE("Table draws header and rows with columns") {
