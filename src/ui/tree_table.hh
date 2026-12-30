@@ -365,8 +365,10 @@ struct TreeTable: Table<Index> {
     }
     const auto prefixWidth{prefixText.width()};
     Text combined{Space, Vector{toDim(prefixWidth + cell.width()), cell.height()}};
-    combined.patch(prefixText, Vector{0, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::replace);
-    combined.patch(cell, Vector{prefixWidth, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::replace);
+    // Replace the character attributes without forcing a replace mix on later composite steps, so an unspecified
+    // cell background still lets the table background show through.
+    combined.patch(prefixText, Vector{0, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::default_);
+    combined.patch(cell, Vector{prefixWidth, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::default_);
     return combined;
   }
 

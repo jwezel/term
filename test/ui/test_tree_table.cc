@@ -433,6 +433,34 @@ TEST_CASE("Tree table") {
     CHECK(table.expanded(1));
   }
 
+  SUBCASE("Tree table paints the table background across the tree column") {
+    auto w1{
+      jwezel::ui::Window(
+        ui_, Char{' ', jwezel::RgbNone, jwezel::RgbGray9}, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors,
+        &noFrameStyle
+      )
+    };
+    const std::vector<jwezel::ui::TreeTableNode<i2>> nodes{
+      {jwezel::ui::TableRow{Text{"Documents"}, Text{"folder"}}, {1}},
+      {jwezel::ui::TableRow{Text{"Work"}, Text{"folder"}}, {}}
+    };
+    const Char tableBackground{' ', jwezel::RgbNone, jwezel::RgbGreen};
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 30, 8},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      jwezel::ui::TableRow{Text{"Name"}, Text{"Kind"}},
+      std::vector<jwezel::Dim>{14, 8},
+      tableBackground
+    };
+    table.select(-1);
+    const auto &display{term.display().text()};
+    CHECK_EQ(display[Vector{0, 1}].attributes.bg, jwezel::RgbGreen);
+    CHECK_EQ(display[Vector{13, 1}].attributes.bg, jwezel::RgbGreen);
+    CHECK_EQ(display[Vector{15, 1}].attributes.bg, jwezel::RgbGreen);
+    CHECK_EQ(display[Vector{23, 1}].attributes.bg, jwezel::RgbGreen);
+  }
+
   SUBCASE("Tree table preserves styled first cells when decorating") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)

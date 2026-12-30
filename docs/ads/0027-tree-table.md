@@ -45,7 +45,8 @@ slot. For example:
 The prefix is included in the row cells the base table measures and paints, so automatic first-column width grows
 to fit the outline and a first-column `Label`/`TextInput` format receives the decorated text. Decorating a cell
 copies its characters and attributes instead of round-tripping through a string, so styled cell text keeps its
-colors and attributes; the outline takes the first character's attributes. A boolean first cell keeps its widget
+colors and attributes; the outline takes the first character's attributes, and an unspecified background still
+lets the table background show through across the column. A boolean first cell keeps its widget
 behavior (for example a default `Checkbox`): it is not given a text outline, and because no prefix is painted, its
 outline is not a click hotspot either; clicking that cell selects the row through the base table. A boolean column
 in another position is unaffected. More generally, the outline exists only when column 0 renders cell text: default
