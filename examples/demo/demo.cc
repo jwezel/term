@@ -129,7 +129,6 @@ using
   jwezel::ui::Orientation,
   jwezel::ui::RadioButton,
   jwezel::ui::ScrollBar,
-  jwezel::ui::ScrollEvent,
   jwezel::ui::ScrollOrientation,
   jwezel::ui::SelectEvent,
   jwezel::ui::SelectionEvent,
@@ -232,6 +231,22 @@ const Char dialogBackground{' ', RgbNone, RgbGray9};
 
 using Log = std::function<void(std::string)>;
 
+/// A page status label that also reports its text to the demo event log
+struct StatusLine {
+  StatusLine(SurfaceHost &host, const Rectangle &area, Log log, std::string text):
+  label_{host, area, Text{text}},
+  log_{std::move(log)}
+  {}
+
+  void set(const std::string &text) {
+    label_.content(Text{text});
+    log_(text);
+  }
+
+  Label label_;
+  Log log_;
+};
+
 struct ShowcaseRow {
   Text name;
   int age;
@@ -253,7 +268,6 @@ struct ShowcaseTableSource {
 
 struct BasicsPage {
   BasicsPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
   left_{host, Rectangle{1, 0, 20, 1}, Text{"Left"}},
   center_{host, Rectangle{21, 0, 41, 1}, Text{"Center"}},
   right_{host, Rectangle{42, 0, 62, 1}, Text{"Right"}},
@@ -293,7 +307,7 @@ struct BasicsPage {
   radioThree_{host, Text{"Gamma"}, false},
   standalone_{host, Text{"Standalone"}, false},
   radioGroup_{},
-  status_{host, Rectangle{1, 10, 62, 12}, Text{"Events appear here"}}
+  status_{host, Rectangle{1, 10, 62, 12}, std::move(log), "Events appear here"}
   {
     left_.horizontalAlignment(ContentAlignment::begin);
     center_.horizontalAlignment(ContentAlignment::center);
@@ -302,23 +316,13 @@ struct BasicsPage {
     buttonRow_.add(one_);
     buttonRow_.add(two_);
     buttonRow_.add(wide_);
-    one_.onPress([this](const Element &, const Event &) {setStatus("Button: One"); return true;});
-    two_.onPress([this](const Element &, const Event &) {setStatus("Button: Two"); return true;});
-    wide_.onPress([this](const Element &, const Event &) {setStatus("Button: Wider"); return true;});
+    one_.onPress([this](const Element &, const Event &) {status_.set("Button: One"); return true;});
+    two_.onPress([this](const Element &, const Event &) {status_.set("Button: Two"); return true;});
+    wide_.onPress([this](const Element &, const Event &) {status_.set("Button: Wider"); return true;});
     checkboxRow_.add(checked_);
     checkboxRow_.add(unchecked_);
-    checked_.onToggle(
-      [this](const Element &, const Event &event) {
-        setStatus(std::format("Checkbox Checked: {}", event.as<ToggleEvent>().checked()? "on": "off"));
-        return true;
-      }
-    );
-    unchecked_.onToggle(
-      [this](const Element &, const Event &event) {
-        setStatus(std::format("Checkbox Unchecked: {}", event.as<ToggleEvent>().checked()? "on": "off"));
-        return true;
-      }
-    );
+    watchCheckbox(checked_, "Checked");
+    watchCheckbox(unchecked_, "Unchecked");
     radioRow_.add(radioOne_);
     radioRow_.add(radioTwo_);
     radioRow_.add(radioThree_);
@@ -326,44 +330,37 @@ struct BasicsPage {
     radioGroup_.add(radioOne_);
     radioGroup_.add(radioTwo_);
     radioGroup_.add(radioThree_);
-    radioOne_.onToggle(
-      [this](const Element &, const Event &event) {
-        if (event.as<ToggleEvent>().checked()) {
-          setStatus("Radio: Alpha");
-        }
-        return true;
-      }
-    );
-    radioTwo_.onToggle(
-      [this](const Element &, const Event &event) {
-        if (event.as<ToggleEvent>().checked()) {
-          setStatus("Radio: Beta");
-        }
-        return true;
-      }
-    );
-    radioThree_.onToggle(
-      [this](const Element &, const Event &event) {
-        if (event.as<ToggleEvent>().checked()) {
-          setStatus("Radio: Gamma");
-        }
-        return true;
-      }
-    );
+    watchRadio(radioOne_, "Alpha");
+    watchRadio(radioTwo_, "Beta");
+    watchRadio(radioThree_, "Gamma");
     standalone_.onToggle(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("Radio Standalone: {}", event.as<ToggleEvent>().checked()? "on": "off"));
+        status_.set(std::format("Radio Standalone: {}", event.as<ToggleEvent>().checked()? "on": "off"));
         return true;
       }
     );
   }
 
-  void setStatus(const std::string &text) {
-    status_.content(Text{text});
-    log_(text);
+  void watchCheckbox(Checkbox &checkbox, std::string caption) {
+    checkbox.onToggle(
+      [this, caption = std::move(caption)](const Element &, const Event &event) {
+        status_.set(std::format("Checkbox {}: {}", caption, event.as<ToggleEvent>().checked()? "on": "off"));
+        return true;
+      }
+    );
   }
 
-  Log log_;
+  void watchRadio(RadioButton &radio, std::string caption) {
+    radio.onToggle(
+      [this, caption = std::move(caption)](const Element &, const Event &event) {
+        if (event.as<ToggleEvent>().checked()) {
+          status_.set(std::format("Radio: {}", caption));
+        }
+        return true;
+      }
+    );
+  }
+
   Label left_;
   Label center_;
   Label right_;
@@ -381,12 +378,11 @@ struct BasicsPage {
   RadioButton radioThree_;
   RadioButton standalone_;
   ButtonGroup radioGroup_;
-  Label status_;
+  StatusLine status_;
 };
 
 struct InputPage {
   InputPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
   shortLabel_{host, Rectangle{1, 0, 13, 1}, Text{"Short"}},
   shortInput_{host, Rectangle{14, 0, 45, 1}, "Ada Lovelace"},
   longLabel_{host, Rectangle{1, 1, 13, 2}, Text{"Long"}},
@@ -423,7 +419,7 @@ struct InputPage {
     std::vector<Text>{Text{"Alpha"}, Text{"Beta"}, Text{"Gamma"}},
     jwezel::ui::ListIndex{0}
   },
-  status_{host, Rectangle{1, 12, 62, 14}, Text{"Events appear here"}}
+  status_{host, Rectangle{1, 12, 62, 14}, std::move(log), "Events appear here"}
   {
     const auto link{[](Label &label, Widget &input) {
       label.buddy(input);
@@ -438,24 +434,18 @@ struct InputPage {
     captionChoice_.caption(Text{"Pick one"});
     choose_.onSelect(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("DropDown picked #{}", event.as<SelectEvent>().index()));
+        status_.set(std::format("DropDown picked #{}", event.as<SelectEvent>().index()));
         return true;
       }
     );
     captionChoice_.onSelect(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("Caption DropDown picked #{}", event.as<SelectEvent>().index()));
+        status_.set(std::format("Caption DropDown picked #{}", event.as<SelectEvent>().index()));
         return true;
       }
     );
   }
 
-  void setStatus(const std::string &text) {
-    status_.content(Text{text});
-    log_(text);
-  }
-
-  Log log_;
   Label shortLabel_;
   LineEdit shortInput_;
   Label longLabel_;
@@ -468,12 +458,11 @@ struct InputPage {
   DropDown choose_;
   Label captionLabel_;
   DropDown captionChoice_;
-  Label status_;
+  StatusLine status_;
 };
 
 struct ChoicesPage {
   ChoicesPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
   singleLabel_{host, Rectangle{1, 0, 31, 1}, Text{"Single (caret, disabled row)"}},
   multipleLabel_{host, Rectangle{33, 0, 63, 1}, Text{"Multiple (highlight)"}},
   single_{
@@ -482,8 +471,7 @@ struct ChoicesPage {
     ListSource<i1>{std::vector<Text>{
       Text{"One"}, Text{"Two"}, Text{"Three"}, Text{"Four"}, Text{"Five"}, Text{"Six"}, Text{"Seven"}
     }},
-    SelectionMode::single,
-    i1{0}
+    SelectionMode::single
   },
   multiple_{
     host,
@@ -491,8 +479,7 @@ struct ChoicesPage {
     ListSource<i1>{std::vector<Text>{
       Text{"Red"}, Text{"Green"}, Text{"Blue"}, Text{"Cyan"}, Text{"Yellow"}, Text{"Magenta"}, Text{"Black"}
     }},
-    SelectionMode::multiple,
-    i1{0}
+    SelectionMode::multiple
   },
   editorRow_{
     host, Rectangle{1, 8, 63, 20},
@@ -503,7 +490,7 @@ struct ChoicesPage {
     std::vector<Text>{Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}, Text{"Patient"}},
     std::vector<Text>{Text{"Kind"}}
   },
-  status_{host, Rectangle{1, 7, 63, 8}, Text{"List selection and ListEditor events appear here"}}
+  status_{host, Rectangle{1, 7, 63, 8}, std::move(log), "List selection and ListEditor events appear here"}
   {
     single_.itemSelectionStyle(ItemSelectionStyle::caret);
     single_.itemEnabled([](i1 index) {return index != i1{2};});
@@ -513,14 +500,14 @@ struct ChoicesPage {
     multiple_.addSelection(i1{2});
     single_.onSelect(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("ListBox single: #{}", event.as<SelectEvent>().index()));
+        status_.set(std::format("ListBox single: #{}", event.as<SelectEvent>().index()));
         return true;
       }
     );
     multiple_.onSelection(
       [this](const Element &, const Event &event) {
         const auto &selection{event.as<SelectionEvent>()};
-        setStatus(std::format(
+        status_.set(std::format(
           "ListBox multiple: {} #{}",
           selection.selected()? "selected": "deselected",
           selection.index()
@@ -532,7 +519,7 @@ struct ChoicesPage {
     editor_.onChange(
       [this](const Element &, const Event &event) {
         const auto &change{event.as<ListEditorEvent>()};
-        setStatus(std::format(
+        status_.set(std::format(
           "ListEditor {}: {} choices",
           change.change() == ListEditorEvent::Change::choices? "choices": "selection",
           change.choices().size()
@@ -542,24 +529,17 @@ struct ChoicesPage {
     );
   }
 
-  void setStatus(const std::string &text) {
-    status_.content(Text{text});
-    log_(text);
-  }
-
-  Log log_;
   Label singleLabel_;
   Label multipleLabel_;
   ListBox<i1> single_;
   ListBox<i1> multiple_;
   HorizontalBox editorRow_;
   jwezel::ui::ListEditor editor_;
-  Label status_;
+  StatusLine status_;
 };
 
 struct DataPage {
   DataPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
   rows_{
     {Text{"Ada"}, 36, true},
     {Text{"Grace"}, 85, false},
@@ -582,51 +562,45 @@ struct DataPage {
     {Text{"Ada"}, true},
     {Text{"Grace"}, false},
   },
-  source2_{rows2_},
   table2Label_{host, Rectangle{37, 0, 63, 1}, Text{"Row format map"}},
   delegate_{host, 2, {}, Char{' '}},
   override_{delegate_.viewPort(), Rectangle{0, 0, 1, 1}, Text{"on"}, false, Char{' '}},
   table2_{
     host,
     Rectangle{37, 1, 63, 6},
-    TableSource<jwezel::i2>{source2_},
+    TableSource<jwezel::i2>{rows2_},
     delegate_,
     TableRow{Text{"Who"}, Text{"On"}}
   },
-  status_{host, Rectangle{1, 9, 63, 10}, Text{"Table events appear here"}},
+  status_{host, Rectangle{1, 9, 63, 10}, log, "Table events appear here"},
   scrollLabel_{host, Rectangle{1, 10, 30, 11}, Text{"ScrollBars"}},
   vbar_{host, Rectangle{2, 11, 3, 19}, ScrollOrientation::vertical},
   hbar_{host, Rectangle{7, 15, 38, 16}, ScrollOrientation::horizontal},
-  scrollStatus_{host, Rectangle{7, 11, 38, 14}, Text{"vertical 0 · horizontal 0"}}
+  scrollStatus_{host, Rectangle{7, 11, 38, 14}, std::move(log), "vertical 0 · horizontal 0"}
   {
-    delegate_.rowFormat({{1, &override_}});
-    table2_.rowFormat(delegate_.rowFormat());
+    table2_.rowFormat({{1, &override_}});
     table_.onSelect(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("Table row #{}", event.as<SelectEvent>().index()));
+        status_.set(std::format("Table row #{}", event.as<SelectEvent>().index()));
         return true;
       }
     );
     table2_.onSelect(
       [this](const Element &, const Event &event) {
-        setStatus(std::format("Row format table row #{}", event.as<SelectEvent>().index()));
+        status_.set(std::format("Row format table row #{}", event.as<SelectEvent>().index()));
         return true;
       }
     );
     vbar_.set(40, 8, 0);
     hbar_.set(40, 10, 0);
     vbar_.onScroll(
-      [this](const Element &, const Event &event) {
-        vOffset_ = event.as<ScrollEvent>().offset();
-        vbar_.set(40, 8, vOffset_);
+      [this](const Element &, const Event &) {
         updateScrollStatus();
         return true;
       }
     );
     hbar_.onScroll(
-      [this](const Element &, const Event &event) {
-        hOffset_ = event.as<ScrollEvent>().offset();
-        hbar_.set(40, 10, hOffset_);
+      [this](const Element &, const Event &) {
         updateScrollStatus();
         return true;
       }
@@ -634,34 +608,24 @@ struct DataPage {
   }
 
   void updateScrollStatus() {
-    const auto text{std::format("vertical {} · horizontal {}", vOffset_, hOffset_)};
-    scrollStatus_.content(Text{text});
-    log_(text);
+    scrollStatus_.set(std::format("vertical {} · horizontal {}", vbar_.offset(), hbar_.offset()));
   }
 
-  void setStatus(const std::string &text) {
-    status_.content(Text{text});
-    log_(text);
-  }
-
-  Log log_;
+  // rows_ and rows2_ must outlive the tables; delegate_ must outlive override_ and table2_
   std::vector<ShowcaseRow> rows_;
   ShowcaseTableSource source_;
   Label tableLabel_;
   Table<jwezel::i2> table_;
   std::vector<TableRow> rows2_;
-  TableSource<i2> source2_;
   Label table2Label_;
   TableDelegate delegate_;
   Checkbox override_;
   Table<jwezel::i2> table2_;
-  Label status_;
+  StatusLine status_;
   Label scrollLabel_;
   ScrollBar vbar_;
   ScrollBar hbar_;
-  Label scrollStatus_;
-  Dim vOffset_{0};
-  Dim hOffset_{0};
+  StatusLine scrollStatus_;
 };
 
 struct LayoutPage {
@@ -709,10 +673,10 @@ struct LayoutPage {
       .order = GridOrder::rowMajor
     }
   },
-  gridALabel{host, Text{"A1"}},
-  gridBLabel{host, Text{"A2"}},
-  gridCLabel{host, Text{"A3"}},
-  gridDLabel{host, Text{"A4"}},
+  gridA1Label_{host, Text{"A1"}},
+  gridA2Label_{host, Text{"A2"}},
+  gridA3Label_{host, Text{"A3"}},
+  gridA4Label_{host, Text{"A4"}},
   gridB_{
     host,
     Rectangle{33, 11, 63, 17},
@@ -726,10 +690,10 @@ struct LayoutPage {
       .order = GridOrder::columnMajor
     }
   },
-  gridELabel{host, Text{"B1"}},
-  gridFLabel{host, Text{"B2"}},
-  gridGLabel{host, Text{"B3"}},
-  gridHLabel{host, Text{"B4"}},
+  gridB1Label_{host, Text{"B1"}},
+  gridB2Label_{host, Text{"B2"}},
+  gridB3Label_{host, Text{"B3"}},
+  gridB4Label_{host, Text{"B4"}},
   alignRow_{
     host,
     Rectangle{1, 18, 63, 20},
@@ -756,20 +720,20 @@ struct LayoutPage {
     groupB_.add(groupBLabel_);
     groupB_.add(groupBCheck_);
     for (auto *label: {
-      &gridALabel, &gridBLabel, &gridCLabel, &gridDLabel,
-      &gridELabel, &gridFLabel, &gridGLabel, &gridHLabel
+      &gridA1Label_, &gridA2Label_, &gridA3Label_, &gridA4Label_,
+      &gridB1Label_, &gridB2Label_, &gridB3Label_, &gridB4Label_
     }) {
       label->horizontalAlignment(ContentAlignment::center);
       label->verticalAlignment(ContentAlignment::center);
     }
-    gridA_.add(gridALabel);
-    gridA_.add(gridBLabel);
-    gridA_.add(gridCLabel);
-    gridA_.add(gridDLabel);
-    gridB_.add(gridELabel);
-    gridB_.add(gridFLabel);
-    gridB_.add(gridGLabel);
-    gridB_.add(gridHLabel);
+    gridA_.add(gridA1Label_);
+    gridA_.add(gridA2Label_);
+    gridA_.add(gridA3Label_);
+    gridA_.add(gridA4Label_);
+    gridB_.add(gridB1Label_);
+    gridB_.add(gridB2Label_);
+    gridB_.add(gridB3Label_);
+    gridB_.add(gridB4Label_);
     alignRow_.add(alignFirst_);
     alignRow_.add(alignStretch_);
     alignRow_.add(alignLast_);
@@ -788,15 +752,15 @@ struct LayoutPage {
   Label groupBLabel_;
   Checkbox groupBCheck_;
   Grid gridA_;
-  Label gridALabel;
-  Label gridBLabel;
-  Label gridCLabel;
-  Label gridDLabel;
+  Label gridA1Label_;
+  Label gridA2Label_;
+  Label gridA3Label_;
+  Label gridA4Label_;
   Grid gridB_;
-  Label gridELabel;
-  Label gridFLabel;
-  Label gridGLabel;
-  Label gridHLabel;
+  Label gridB1Label_;
+  Label gridB2Label_;
+  Label gridB3Label_;
+  Label gridB4Label_;
   HorizontalBox alignRow_;
   Label alignFirst_;
   Label alignStretch_;
@@ -805,21 +769,20 @@ struct LayoutPage {
 
 struct MenusPage {
   MenusPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
   title_{host, Rectangle{1, 0, 62, 1}, Text{"MenuBar, Menu, and MenuItem variants"}},
-  status_{host, Rectangle{1, 2, 62, 3}, Text{"Choose a menu item to see its event"}},
+  status_{host, Rectangle{1, 2, 62, 3}, std::move(log), "Choose a menu item to see its event"},
   hint_{host, Rectangle{1, 4, 62, 5}, Text{"F10 bar  ·  Alt+A opens  ·  Left/Right moves"}},
-  openAction_{[this] {setStatus("Menu: Open");}},
+  openAction_{[this] {status_.set("Menu: Open");}},
   toggleAction_{
     [this] {
       const auto checked{not actionsMenu_.checked(1)};
       actionsMenu_.checked(1, checked);
-      setStatus(checked? "Menu: marks checked": "Menu: marks cleared");
+      status_.set(checked? "Menu: marks checked": "Menu: marks cleared");
     }
   },
-  disabledAction_{[this] {setStatus("Menu: disabled action triggered");}},
-  subAction_{[this] {setStatus("Menu: submenu action");}},
-  moreAction_{[this] {setStatus("Menu: More info");}},
+  disabledAction_{[this] {status_.set("Menu: disabled action triggered");}},
+  subAction_{[this] {status_.set("Menu: submenu action");}},
+  moreAction_{[this] {status_.set("Menu: More info");}},
   subMenu_{host, Rectangle{0, 0, 0, 0}, std::vector<MenuItem>{{Text{"Sub item"}, &subAction_}}},
   actionsMenu_{
     host,
@@ -844,14 +807,8 @@ struct MenusPage {
     menuBar_.mnemonic(actionsMenu_, Key::AltA);
   }
 
-  void setStatus(const std::string &text) {
-    status_.content(Text{text});
-    log_(text);
-  }
-
-  Log log_;
   Label title_;
-  Label status_;
+  StatusLine status_;
   Label hint_;
   Action openAction_;
   Action toggleAction_;
@@ -866,8 +823,7 @@ struct MenusPage {
 
 /// A modal window with one tab per widget category
 ///
-/// The page pointers are weak references into `tabs_`'s page storage. They are only used while `tabs_` is alive and
-/// the page widgets are declared after `tabs_`, so they are destroyed before it. `done` must not destroy the window
+/// The page widgets are declared after `tabs_`, so they are destroyed before it. `done` must not destroy the window
 /// synchronously; callers post the reset, as the demo does.
 struct ShowcaseWindow {
   static constexpr Dim width{66};
@@ -897,18 +853,12 @@ struct ShowcaseWindow {
     }
   },
   tabs_{window_},
-  basicsPage_{&tabs_.add(Text{"Basics"})},
-  inputPage_{&tabs_.add(Text{"Input"})},
-  choicesPage_{&tabs_.add(Text{"Choices"})},
-  dataPage_{&tabs_.add(Text{"Data"})},
-  layoutPage_{&tabs_.add(Text{"Layout"})},
-  menusPage_{&tabs_.add(Text{"Menus"})},
-  basics_{*basicsPage_, log},
-  input_{*inputPage_, log},
-  choices_{*choicesPage_, log},
-  data_{*dataPage_, log},
-  layout_{*layoutPage_},
-  menus_{*menusPage_, std::move(log)},
+  basics_{tabs_.add(Text{"Basics"}), log},
+  input_{tabs_.add(Text{"Input"}), log},
+  choices_{tabs_.add(Text{"Choices"}), log},
+  data_{tabs_.add(Text{"Data"}), log},
+  layout_{tabs_.add(Text{"Layout"})},
+  menus_{tabs_.add(Text{"Menus"}), std::move(log)},
   footer_{
     window_, RectangleDefault,
     BoxLayout{
@@ -948,12 +898,6 @@ struct ShowcaseWindow {
   Window window_;
   VerticalBox body_;
   TabView tabs_;
-  ViewPort *basicsPage_;
-  ViewPort *inputPage_;
-  ViewPort *choicesPage_;
-  ViewPort *dataPage_;
-  ViewPort *layoutPage_;
-  ViewPort *menusPage_;
   BasicsPage basics_;
   InputPage input_;
   ChoicesPage choices_;
