@@ -207,14 +207,14 @@ void TableDelegate::paintRow(const TableRow &row, const std::vector<Dim> &widths
 }
 
 void TableDelegate::drawHeader(const TableRow &headers, const std::vector<Dim> &widths, Dim height) {
-  drawCells(headers, widths, height);
+  drawCells(headers, widths, height, false);
 }
 
 void TableDelegate::drawRow(const TableRow &row, const std::vector<Dim> &widths, Dim height) {
-  drawCells(row, widths, height);
+  drawCells(row, widths, height, true);
 }
 
-void TableDelegate::drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height) {
+void TableDelegate::drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height, bool formatted) {
   height = std::max<Dim>(0, height);
   for (const auto &[column, widget]: format_) {
     (void)column;
@@ -243,10 +243,10 @@ void TableDelegate::drawCells(const TableRow &cells, const std::vector<Dim> &wid
       textElement->fill(background_, RectangleMax);
     }
     const auto cell{tableRowCell(cells, column)};
-    if (const auto entry{format_.find(column)}; entry != format_.end() and entry->second) {
+    if (const auto entry{format_.find(column)}; formatted and entry != format_.end() and entry->second) {
       bindWidget(*entry->second, cell);
       entry->second->move(area);
-    } else if (cell.isBool()) {
+    } else if (formatted and cell.isBool()) {
       auto &checkbox{defaultCheckbox(column)};
       checkbox.checked(cell.boolean());
       checkbox.move(area);

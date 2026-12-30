@@ -162,7 +162,7 @@ namespace {
 // window background shines through wherever a role has no background.
 
 // Dark blue main window
-constexpr ColorRoles<27> mainRoles{
+constexpr ColorRoles<28> mainRoles{
   {"frame", CharAttributes{RgbGray6}},
   {"frame.active", CharAttributes{RgbCyan7}},
   {"frame.inactive", CharAttributes{RgbGray4}},
@@ -185,6 +185,7 @@ constexpr ColorRoles<27> mainRoles{
   {"popup", CharAttributes{RgbBlack, RgbGray8}},
   {"popup.highlight", CharAttributes{RgbWhite, RgbBlue7, bold}},
   {"list", CharAttributes{RgbWhite, RgbBlue2}},
+  {"table.header", CharAttributes{RgbWhite, RgbBlue4, bold}},
   {"list.focus", CharAttributes{RgbWhite, RgbBlue2}},
   {"list.selected", CharAttributes{RgbBlack, RgbCyan7, bold}},
   {"list.current", CharAttributes{RgbWhite, RgbBlue7, bold}},
@@ -195,7 +196,7 @@ constexpr ColorStyle mainColors{mainRoles};
 
 // Light dialog; it only has to name what is different from the main window, but it is a different table
 constexpr Rgb pale{0.88, 0.93, 1.0};
-constexpr ColorRoles<28> dialogRoles{
+constexpr ColorRoles<29> dialogRoles{
   {"frame", CharAttributes{RgbBlue5}},
   {"frame.inactive", CharAttributes{RgbGray4}},
   {"title", CharAttributes{RgbBlack, RgbNone, bold}},
@@ -216,6 +217,7 @@ constexpr ColorRoles<28> dialogRoles{
   {"menu", CharAttributes{RgbBlack, RgbGray7}},
   {"menu.focus", CharAttributes{RgbBlack, RgbCyan7}},
   {"list", CharAttributes{RgbBlack, RgbWhite}},
+  {"table.header", CharAttributes{RgbBlack, RgbGray7, bold}},
   {"list.focus", CharAttributes{RgbBlack, pale}},
   {"list.selected", CharAttributes{RgbWhite, RgbBlue5}},
   {"list.current", CharAttributes{RgbWhite, RgbBlue7, bold}},

@@ -256,6 +256,41 @@ TEST_CASE("Table") {
     CHECK_EQ(table.preferredSize(), (Vector{6, 4}));
   }
 
+  SUBCASE("Table header stands out and ignores row format widgets") {
+    constexpr jwezel::ui::ColorRoles<2> tableRoles{
+      {"table.header", jwezel::CharAttributes{jwezel::RgbYellow, jwezel::RgbBlue4, jwezel::bold}},
+      {"list", jwezel::CharAttributes{jwezel::RgbWhite, jwezel::RgbMagenta}}
+    };
+    const jwezel::ui::ColorStyle tableColors{tableRoles};
+    const Char windowBackground{' ', jwezel::RgbNone, jwezel::RgbGray9};
+    auto w1{
+      jwezel::ui::Window(ui_, windowBackground, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &tableColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TableRow> rows{{Text{"Ada"}, true}, {Text{"Grace"}, false}};
+    jwezel::ui::TableDelegate delegate{w1, 2, {}, Char{' '}};
+    jwezel::ui::Checkbox flag{delegate.viewPort(), Rectangle{0, 0, 1, 1}, Text{"on"}, false, Char{' '}};
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 20, 5},
+      jwezel::ui::TableSource<i2>{rows},
+      delegate,
+      jwezel::ui::TableRow{Text{"Who"}, Text{"On"}}
+    };
+    table.rowFormat({{1, &flag}});
+    table.select(-1);
+    const auto &display{term.display().text()};
+    const auto headerLine{std::string{display[Rectangle{0, 0, 20, 1}]}};
+    CHECK_NE(headerLine.find("Who"), std::string::npos);
+    CHECK_NE(headerLine.find("On"), std::string::npos);
+    CHECK_EQ(headerLine.find('['), std::string::npos);
+    CHECK_EQ(display[Vector{0, 0}].attributes.fg, jwezel::RgbYellow);
+    CHECK_EQ(display[Vector{0, 0}].attributes.bg, jwezel::RgbBlue4);
+    CHECK_EQ(display[Vector{0, 0}].attributes.attr, jwezel::bold);
+    CHECK_EQ(display[Vector{19, 0}].attributes.bg, jwezel::RgbBlue4);
+    CHECK_EQ(display[Vector{0, 1}].attributes.bg, jwezel::RgbGray9);
+    CHECK_EQ(display[Vector{0, 1}].attributes.attr, 0);
+  }
+
   SUBCASE("Table paints its background across the whole area") {
     constexpr jwezel::ui::ColorRoles<2> tableRoles{
       {"list", jwezel::CharAttributes{jwezel::RgbWhite, jwezel::RgbMagenta}},

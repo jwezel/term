@@ -154,9 +154,11 @@ struct TableDelegate {
 
   /// Paint a header row into the delegate surface
   ///
+  /// Header cells are column labels and are painted as text; row-format widgets apply only to body rows.
+  ///
   /// @param[in]  headers  The header cells
-  /// @param[in]  widths   Column widths; empty uses the configured widths
-  /// @param[in]  height   Row height in lines
+  /// @param[in]  widths   Optional column widths; the delegate's widths are used when empty
+  /// @param[in]  height   The row height
   void paintHeader(const TableRow &headers, const std::vector<Dim> &widths = {}, Dim height = 1);
 
   /// Paint a body row into the delegate surface
@@ -171,13 +173,19 @@ struct TableDelegate {
 
   protected:
   /// Paint a header row; derived delegates override to update custom column elements
+  ///
+  /// The default paints header cells as text without applying row-format widgets.
+  ///
+  /// @param[in]  headers  The header cells
+  /// @param[in]  widths   The column widths
+  /// @param[in]  height   The row height
   virtual void drawHeader(const TableRow &headers, const std::vector<Dim> &widths, Dim height);
 
   /// Paint a body row; derived delegates override to update custom column elements
   virtual void drawRow(const TableRow &row, const std::vector<Dim> &widths, Dim height);
 
   /// Draw cells into the default TextElement columns or format widget columns
-  void drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height);
+  void drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height, bool formatted);
 
   /// Get the staging view port host for derived delegates constructing column widgets
   [[nodiscard]] auto rowHost() -> SurfaceHost & {return viewport_;}

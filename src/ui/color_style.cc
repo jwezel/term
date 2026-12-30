@@ -16,7 +16,7 @@ constexpr CharAttributes NoAttributes{};
 // or radio button and an open drop down are the focused widget, so they have it as well.
 constexpr CharAttributes focusTint{RgbNone, RgbGray5, {}, AttributeMode::mix};
 
-constexpr ColorRoles<36> defaultRoles{
+constexpr ColorRoles<37> defaultRoles{
   {"frame", CharAttributes{}},
   {"frame.active", CharAttributes{}},
   {"frame.inactive", CharAttributes{}},
@@ -42,6 +42,7 @@ constexpr ColorRoles<36> defaultRoles{
   {"popup.highlight", CharAttributes{RgbNone, RgbNone, reverse}},
   {"popup.disabled", CharAttributes{RgbGray5}},
   {"list", CharAttributes{}},
+  {"table.header", CharAttributes{RgbNone, RgbNone, bold}},
   {"list.focus", focusTint},
   {"list.selected", CharAttributes{RgbNone, RgbNone, reverse}},
   {"list.current", CharAttributes{RgbNone, RgbNone, reverse}},

@@ -149,6 +149,8 @@ inline constexpr std::string_view popupRole{"popup"};
 inline constexpr std::string_view popupHighlightRole{"popup.highlight"};
 /// Color role for a disabled popup item.
 inline constexpr std::string_view popupDisabledRole{"popup.disabled"};
+/// Color role for a table header row.
+inline constexpr std::string_view tableHeaderRole{"table.header"};
 /// Color role for a list box.
 inline constexpr std::string_view listRole{"list"};
 /// Color role for a focused list box.

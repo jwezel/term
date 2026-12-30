@@ -40,11 +40,14 @@ ViewPort area and display origin) and asks the delegate to paint the header or r
 its own canvas. Header and body rows use the same delegate ViewPort, surface, column scheme, and column geometry.
 Defaults are `TextElement` columns with widths from headers/scanned cells plus one column spacing; boolean cells in a
 column without a format widget use an owned `Checkbox` widget, while a `TableRowFormat` map of column number to
-`Widget *` overrides individual column formats (including boolean columns). Column widths and row/header heights
-auto-size to the maximum cell size across the header and bounded row scan (including format widgets' preferred
-sizes); explicit `widths`, `rowHeight()`, and `headerHeight()` override the automatic sizes. Because the delegate ViewPort
-is a `SurfaceHost`, custom delegates can use widget columns (`Label`, etc.) and nested vertical/horizontal `Box`
-layouts; those widgets are still `Surface::Element`s on the delegate Surface and remain offscreen/non-focusable.
+`Widget *` overrides individual column formats (including boolean columns). Row-format widgets apply only to body
+rows: header cells are column labels painted as text. Column widths and row/header heights auto-size to the maximum
+cell size across the header and bounded row scan (including format widgets' preferred sizes); explicit `widths`,
+`rowHeight()`, and `headerHeight()` override the automatic sizes. Header rows are styled after the delegate overlay
+with the `table.header` color role; the default style makes them bold, and a custom style can set foreground,
+background, and attributes without replacing the table background. Because the delegate ViewPort is a `SurfaceHost`,
+custom delegates can use widget columns (`Label`, etc.) and nested vertical/horizontal `Box` layouts; those widgets
+are still `Surface::Element`s on the delegate Surface and remain offscreen/non-focusable.
 
 The table never derives from `Container`; `Container` remains optional layout only. `TableDelegate` owns no terminal
 I/O and no `src/term/` changes are needed.
@@ -64,3 +67,5 @@ I/O and no `src/term/` changes are needed.
 - The table paints its own background (explicit or inherited) across the whole widget, including empty space; the
   `list`/`list.focus` color roles contribute foreground and attributes without replacing that background, so row
   cells and empty space share one background.
+- Header rows use the `table.header` role (bold in the default style) and ignore row-format widgets, so column labels
+  stay recognizable and distinct from body rows.

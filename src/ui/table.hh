@@ -38,7 +38,8 @@ auto tableColumnCount(const TableSource<Index> &source, const TableRow &headers,
 /// text elements sized to the widest scanned cell or header. The table provides current-row selection, scrolling,
 /// keyboard and mouse navigation, and a vertical scrollbar on body-row overflow. Its explicit or inherited background
 /// covers the whole widget, including empty space; color roles contribute foreground and attributes without replacing
-/// that background.
+/// that background. Header rows are painted as text, without row-format widgets, and use the default `table.header`
+/// color role to stand out from body rows.
 ///
 /// @tparam     Index  The index type, which is the one the source reports from `size()`
 template<std::signed_integral Index = TableIndex>
@@ -428,6 +429,11 @@ struct Table: Widget {
       );
       delegate_->paintHeader(headers_, widths_, headerHeight_);
       overlay(visible, delegate_->text(), Vector{0, 0});
+      visible.setAttr(
+        colors()[tableHeaderRole],
+        Rectangle{0, 0, size.x(), header},
+        AttributeMode::replace
+      );
     }
     const auto visibleRows{visibleBodyRows()};
     for (Dim rowOffset{0}; rowOffset < visibleRows; ++rowOffset) {
