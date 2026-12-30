@@ -15,10 +15,13 @@
 #include <string>
 #include <vector>
 
+#include <unistd.h>
+
 using
   jwezel::Alignment,
   jwezel::AttributeMode,
   jwezel::Attributes,
+  jwezel::blink,
   jwezel::bold,
   jwezel::CharAttributes,
   jwezel::f4,
@@ -59,6 +62,7 @@ using
   jwezel::ui::styleSheetToJson,
   jwezel::ui::styleData,
   jwezel::ui::TitleLineDecoration,
+  jwezel::ui::uiStyleFromData,
   jwezel::ui::uiStyleToData,
   jwezel::ui::UiStyle,
   jwezel::ui::UiStyleData;
@@ -97,6 +101,10 @@ TEST_CASE("Style serialization") {
       checkAttributes(loaded->colorStyle()[role], attributes);
     }
     CHECK_EQ(loaded->colorStyle()["unknown.role"], CharAttributes{});
+
+    const auto blank{styleSheetFromJson("{}")};
+    REQUIRE(blank.has_value());
+    CHECK_EQ(styleSheetToJson(*blank), styleSheetToJson(StyleSheet{}));
   }
 
   SUBCASE("Constexpr styles and color roles serialize and load") {
@@ -149,6 +157,14 @@ TEST_CASE("Style serialization") {
     CHECK_EQ(rgbToString(restored.bg), rgbToString(attributes.bg));
     CHECK_EQ(restored.attr, attributes.attr);
     CHECK_EQ(restored.mix, AttributeMode::mix);
+
+    const auto blinking{colorDataFromAttributes(CharAttributes{RgbNone, RgbNone, blink, AttributeMode::replace})};
+    CHECK_EQ(blinking.attr, std::vector<std::string>{"blink"});
+    CHECK_EQ(blinking.mix, "replace");
+    const auto ignored{attributesFromColorData(ColorData{"none", "none", {}, "ignore"})};
+    CHECK_EQ(ignored.attr, Attributes{});
+    CHECK_EQ(ignored.mix, AttributeMode::ignore);
+    CHECK_THROWS_AS(rgbToString(Rgb{2.0f, 0.0f, 0.0f}), std::invalid_argument);
   }
 
   SUBCASE("Sparse JSON uses defaults and rejects unknown fields") {
@@ -187,6 +203,13 @@ TEST_CASE("Style serialization") {
     CHECK_FALSE(styleSheetFromJson(R"({"ui":{"decoration":{"kind":"box"}}})").has_value());
     CHECK_FALSE(styleSheetFromJson(R"({"ui":{"decoration":{"kind":"none","box":{}}}})").has_value());
     CHECK_FALSE(styleSheetFromJson(R"({"ui":{"decoration":{"kind":"box","box":{"active":{"strength":3}}}}})").has_value());
+    CHECK_FALSE(styleSheetFromJson(R"({"ui":{"decoration":{"kind":"box","box":{"titlePadding":-1}}}})").has_value());
+    CHECK_FALSE(styleSheetFromJson(R"({"ui":{"decoration":{"kind":"box","box":{"titlePadding":32768}}}})").has_value());
+    const auto maxPadding{
+      styleSheetFromJson(R"({"ui":{"decoration":{"kind":"box","box":{"titlePadding":32767}}}})")
+    };
+    REQUIRE(maxPadding.has_value());
+    CHECK_EQ(maxPadding->data().ui.decoration.box->titlePadding, 32767);
   }
 
   SUBCASE("Decoration data builds the corresponding built-in decoration") {
@@ -221,6 +244,8 @@ TEST_CASE("Style serialization") {
     noneData.ui.decoration.kind = DecorationKind::none;
     const StyleSheet noneSheet{noneData};
     CHECK(dynamic_cast<const NoDecoration *>(noneSheet.uiStyle().decoration) != nullptr);
+    const NoDecoration wrongDecoration;
+    CHECK_THROWS_AS((void)uiStyleFromData(data.ui, &wrongDecoration), std::invalid_argument);
   }
 
   SUBCASE("Style sheet views survive moves") {
@@ -234,7 +259,9 @@ TEST_CASE("Style serialization") {
   }
 
   SUBCASE("Style sheet files round-trip") {
-    const auto path{std::filesystem::temp_directory_path() / "term-style-serialization-test.json"};
+    const auto path{
+      std::filesystem::temp_directory_path() / ("term-style-serialization-test-" + std::to_string(::getpid()) + ".json")
+    };
     const StyleSheet sheet;
     REQUIRE(saveStyleSheet(path.string(), sheet).has_value());
     const auto loaded{loadStyleSheet(path.string())};

@@ -9,14 +9,14 @@
 namespace jwezel::ui {
 
 auto styleSheetFromJson(std::string_view json) -> rfl::Result<StyleSheet> {
-  const auto parsed{
+  auto parsed{
     rfl::json::read<StyleData, rfl::DefaultIfMissing, rfl::NoExtraFields, rfl::EnumNamesOnly>(json)
   };
   if (not parsed.has_value()) {
     return rfl::error(parsed.error().what());
   }
   try {
-    return StyleSheet{std::move(*parsed)};
+    return StyleSheet{*parsed};
   } catch (const std::exception &error) {
     return rfl::error(error.what());
   }

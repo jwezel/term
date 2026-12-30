@@ -118,8 +118,10 @@ struct StyleData {
 
 /// Convert an RGB color to its JSON string representation
 ///
-/// Returns `none`, `transparent`, or `#rrggbb`. Channels are clamped to `[0, 1]` and quantized to 8 bits using the
-/// same truncation as terminal output.
+/// Returns `none`, `transparent`, or `#rrggbb`. Channels must be finite and in `[0, 1]`; they are quantized to 8 bits
+/// using the same truncation as terminal output.
+///
+/// @throws     std::invalid_argument if a channel is not finite or outside `[0, 1]`
 auto rgbToString(const Rgb &color) -> std::string;
 
 /// Parse an RGB color from its JSON string representation
@@ -144,10 +146,17 @@ auto uiStyleToData(const UiStyle &style) -> UiStyleData;
 
 /// Build a UI style view from serialized data
 ///
-/// Strings in the result refer to `data` and the optional decoration; both must outlive the result.
+/// Strings in the result refer to `data`; the returned view's decoration is exactly `decoration` (or null, which means
+/// the library default decoration). The decoration descriptor in `data` is validated here, but this function does not
+/// construct or select a built-in decoration; `StyleSheet` owns that decoration and passes it here.
 ///
-/// @throws std::invalid_argument if decoration data is invalid
+/// @throws std::invalid_argument if decoration data is invalid or `decoration` does not match its kind
 auto uiStyleFromData(const UiStyleData &data, const Decoration *decoration = nullptr) -> UiStyle;
+
+/// Convert serialized border style to its border style value
+///
+/// @throws std::invalid_argument if the strength, dash, or rounded-corner combination is invalid
+auto borderStyleFromData(const BorderStyleData &data) -> BorderStyle;
 
 /// Convert a constexpr color-role table to its serialized form
 template<std::size_t N>

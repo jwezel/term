@@ -60,9 +60,9 @@ styles keep their exact float channels, while loaded styles have terminal-equiva
   tables and aggregate initialization do not change.
 - JSON style sheets are owned values; `UiStyle` and `ColorStyle` views obtained from a `StyleSheet` remain valid while
   it lives (and across moves) and must not outlive it.
-- reflect-cpp is a Meson dependency. `subprojects/reflectcpp.wrap` pins `v0.27.1`; the CMake subproject fallback is
-  built with position-independent code because `libterm` is a shared library. reflect-cpp includes stay behind
-  `style_json.hh`; ordinary widget users do not include its headers.
+- reflect-cpp is a Meson dependency. `subprojects/reflect-cpp-0.27.1.wrap` pins `v0.27.1`; the CMake subproject
+  fallback is built with position-independent code because `libterm` is a shared library. reflect-cpp includes stay
+  behind `style_json.hh`; ordinary widget users do not include its headers.
 - Color serialization quantizes to 8-bit hex. Round-trip tests compare serialized hex values for default styles,
   while exact attributes/mix modes and enum/glyph fields compare directly.
 - JSON rejects typos and unknown enum values by design; adding a field to the DTO is required before a style sheet can

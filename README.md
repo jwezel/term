@@ -51,8 +51,8 @@ Usage
 -----
 
 Install Python 3, Conan 2, Meson, Ninja, and a C++23 compiler. From a checkout, install the dependencies and build the
-quick-start program (Meson fetches reflect-cpp `v0.27.1` through `subprojects/reflectcpp.wrap` when no system CMake
-package is available):
+quick-start program (Meson fetches reflect-cpp `v0.27.1` through `subprojects/reflect-cpp-0.27.1.wrap` when no system
+CMake package is available):
 
 ```sh
 python3 -m pip install -r requirements.txt

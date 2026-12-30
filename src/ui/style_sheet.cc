@@ -30,19 +30,6 @@ auto colorRoleMapFromData(const std::map<std::string, ColorData> &data) -> Color
   return result;
 }
 
-auto borderStyleFromData(const BorderStyleData &data) -> BorderStyle {
-  if (data.strength != 1 and data.strength != 2) {
-    throw std::invalid_argument("border strength must be 1 or 2");
-  }
-  if (data.dash < 0 or data.dash > 2) {
-    throw std::invalid_argument("border dash must be 0, 1, or 2");
-  }
-  if (data.rounded and data.strength != 1) {
-    throw std::invalid_argument("rounded corners require a light border");
-  }
-  return BorderStyle{static_cast<u1>(data.strength), static_cast<u1>(data.dash), data.rounded};
-}
-
 } // namespace
 
 struct StyleSheet::Impl {

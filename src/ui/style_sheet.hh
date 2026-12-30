@@ -10,7 +10,8 @@ namespace jwezel::ui {
 ///
 /// A style sheet owns its serialized data, the runtime color role map, any built-in decoration selected by the style
 /// data, and the `UiStyle` / `ColorStyle` views that refer to them. The views returned by `uiStyle()` and
-/// `colorStyle()` remain valid for the lifetime of the sheet, including across moves.
+/// `colorStyle()` remain valid for the lifetime of the owning sheet, including across move construction. Move
+/// assignment destroys the target's previous state, invalidating views previously returned by the target.
 class StyleSheet {
   public:
   /// Create the default style sheet

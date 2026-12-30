@@ -23,6 +23,7 @@ auto styleSheetFromJson(std::string_view json) -> rfl::Result<StyleSheet>;
 /// @param[in]  sheet   The style sheet
 /// @param[in]  pretty  Pretty-print the JSON
 /// @return     The JSON representation
+/// @throws     std::invalid_argument if the style contains a custom decoration or an invalid color channel
 auto styleSheetToJson(const StyleSheet &sheet, bool pretty = false) -> std::string;
 
 /// Load a style sheet from a JSON file

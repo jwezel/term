@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -141,19 +142,6 @@ auto validateAlignment(Alignment alignment) -> Alignment {
   throw std::invalid_argument("unknown alignment");
 }
 
-auto validateBorderStyle(const BorderStyleData &data) -> BorderStyle {
-  if (data.strength != 1 and data.strength != 2) {
-    throw std::invalid_argument(std::format("border strength {} must be 1 or 2", data.strength));
-  }
-  if (data.dash < 0 or data.dash > 2) {
-    throw std::invalid_argument(std::format("border dash {} must be 0, 1, or 2", data.dash));
-  }
-  if (data.rounded and data.strength != 1) {
-    throw std::invalid_argument("rounded corners require a light border");
-  }
-  return BorderStyle{static_cast<u1>(data.strength), static_cast<u1>(data.dash), data.rounded};
-}
-
 auto borderStyleToData(const BorderStyle &style) -> BorderStyleData {
   const auto rounded{style.rounded};
   return BorderStyleData{static_cast<int>(style.strength), static_cast<int>(style.dash), rounded};
@@ -176,16 +164,32 @@ void validateDecoration(const DecorationData &data) {
     if (not data.box.has_value()) {
       throw std::invalid_argument("decoration kind 'box' requires decoration.box");
     }
-    validateBorderStyle(data.box->active);
-    validateBorderStyle(data.box->inactive);
+    borderStyleFromData(data.box->active);
+    borderStyleFromData(data.box->inactive);
     validateAlignment(data.box->titleAlignment);
-    if (data.box->titlePadding < 0) {
-      throw std::invalid_argument(std::format("decoration titlePadding {} must not be negative", data.box->titlePadding));
+    constexpr auto maxPadding{std::numeric_limits<Dim>::max()};
+    if (data.box->titlePadding < 0 or data.box->titlePadding > maxPadding) {
+      throw std::invalid_argument(
+        std::format("decoration titlePadding {} must be between 0 and {}", data.box->titlePadding, maxPadding)
+      );
     }
   }
 }
 
 } // namespace
+
+auto borderStyleFromData(const BorderStyleData &data) -> BorderStyle {
+  if (data.strength != 1 and data.strength != 2) {
+    throw std::invalid_argument(std::format("border strength {} must be 1 or 2", data.strength));
+  }
+  if (data.dash < 0 or data.dash > 2) {
+    throw std::invalid_argument(std::format("border dash {} must be 0, 1, or 2", data.dash));
+  }
+  if (data.rounded and data.strength != 1) {
+    throw std::invalid_argument("rounded corners require a light border");
+  }
+  return BorderStyle{static_cast<u1>(data.strength), static_cast<u1>(data.dash), data.rounded};
+}
 
 auto rgbToString(const Rgb &color) -> std::string {
   if (color == RgbNone) {
@@ -288,6 +292,18 @@ auto uiStyleToData(const UiStyle &style) -> UiStyleData {
 
 auto uiStyleFromData(const UiStyleData &data, const Decoration *decoration) -> UiStyle {
   validateDecoration(data.decoration);
+  if (decoration != nullptr) {
+    const auto matches{
+      data.decoration.kind == DecorationKind::defaultStyle or
+      (data.decoration.kind == DecorationKind::box and dynamic_cast<const BoxDecoration *>(decoration) != nullptr) or
+      (data.decoration.kind == DecorationKind::titleLine and
+        dynamic_cast<const TitleLineDecoration *>(decoration) != nullptr) or
+      (data.decoration.kind == DecorationKind::none and dynamic_cast<const NoDecoration *>(decoration) != nullptr)
+    };
+    if (not matches) {
+      throw std::invalid_argument("decoration does not match decoration kind");
+    }
+  }
   UiStyle style;
   style.decoration = decoration;
   style.button = bracketsArrayFromData(data.button);

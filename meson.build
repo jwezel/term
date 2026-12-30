@@ -144,13 +144,13 @@ lib_dep = [
   # dependency('tl-optional'),
 ]
 
-reflectcpp_dep = dependency('reflectcpp', method: 'cmake', required: false)
+reflectcpp_dep = dependency('reflectcpp', method: 'cmake', required: false, include_type: 'system')
 if not reflectcpp_dep.found()
   cmake = import('cmake')
   reflectcpp_options = cmake.subproject_options()
   reflectcpp_options.add_cmake_defines({'CMAKE_POSITION_INDEPENDENT_CODE': 'ON'})
   reflectcpp_proj = cmake.subproject('reflect-cpp-0.27.1', options: reflectcpp_options)
-  reflectcpp_dep = reflectcpp_proj.dependency('reflectcpp')
+  reflectcpp_dep = reflectcpp_proj.dependency('reflectcpp').as_system('system')
 endif
 if not reflectcpp_dep.found()
   error('reflect-cpp is required')
