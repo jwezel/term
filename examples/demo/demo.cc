@@ -42,6 +42,9 @@
 #include <ui/tab_view.hh>
 #include <ui/table.hh>
 #include <ui/table_source.hh>
+#include <ui/tree_table.hh>
+#include <ui/tree_table_event.hh>
+#include <ui/tree_table_source.hh>
 #include <ui/text_area.hh>
 #include <ui/ui.hh>
 #include <ui/vertical_box.hh>
@@ -141,6 +144,10 @@ using
   jwezel::ui::TabView,
   jwezel::ui::TextArea,
   jwezel::ui::ToggleEvent,
+  jwezel::ui::TreeTable,
+  jwezel::ui::TreeTableEvent,
+  jwezel::ui::TreeTableNode,
+  jwezel::ui::TreeTableSource,
   jwezel::ui::Ui,
   jwezel::ui::UiStyle,
   jwezel::ui::VerticalBox,
@@ -628,6 +635,53 @@ struct DataPage {
   StatusLine scrollStatus_;
 };
 
+struct TreePage {
+  TreePage(SurfaceHost &host, Log log):
+  nodes_{
+    {TableRow{Text{"Documents"}, Text{"folder"}, true}, {1, 2}},
+    {TableRow{Text{"Work"}, Text{"folder"}, true}, {3}},
+    {TableRow{Text{"Pictures"}, Text{"folder"}, false}, {}},
+    {TableRow{Text{"Report.txt"}, Text{"file"}, true}, {}},
+    {TableRow{Text{"Shared"}, Text{"folder"}, false}, {5}},
+    {TableRow{Text{"Team"}, Text{"file"}, true}, {}}
+  },
+  title_{host, Rectangle{1, 0, 63, 1}, Text{"Collapsible hierarchy"}},
+  table_{
+    host,
+    Rectangle{1, 1, 63, 10},
+    TreeTableSource<i2>{nodes_},
+    TableRow{Text{"Name"}, Text{"Kind"}, Text{"On"}}
+  },
+  status_{host, Rectangle{1, 10, 63, 11}, std::move(log), "Tree events appear here"},
+  hint_{host, Rectangle{1, 11, 63, 12}, Text{"Left/Right or Space toggles · Click the outline"}}
+  {
+    table_.onSelect(
+      [this](const Element &, const Event &event) {
+        status_.set(std::format("Tree row #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+    table_.onTreeEvent(
+      [this](const Element &, const Event &event) {
+        const auto &treeEvent{event.as<TreeTableEvent>()};
+        status_.set(std::format(
+          "{} node #{}",
+          treeEvent.expanded()? "Expanded": "Collapsed",
+          treeEvent.node()
+        ));
+        return true;
+      }
+    );
+  }
+
+  // nodes_ must outlive the tree table
+  std::vector<TreeTableNode<i2>> nodes_;
+  Label title_;
+  TreeTable<i2> table_;
+  StatusLine status_;
+  Label hint_;
+};
+
 struct LayoutPage {
   LayoutPage(SurfaceHost &host):
   heavy_{host, Rectangle{1, 0, 20, 4}, InheritBackground, BorderStyle{2, 0, false}, Text{"Heavy"}},
@@ -857,6 +911,7 @@ struct ShowcaseWindow {
   input_{tabs_.add(Text{"Input"}), log},
   choices_{tabs_.add(Text{"Choices"}), log},
   data_{tabs_.add(Text{"Data"}), log},
+  tree_{tabs_.add(Text{"Tree"}), log},
   layout_{tabs_.add(Text{"Layout"})},
   menus_{tabs_.add(Text{"Menus"}), std::move(log)},
   footer_{
@@ -902,6 +957,7 @@ struct ShowcaseWindow {
   InputPage input_;
   ChoicesPage choices_;
   DataPage data_;
+  TreePage tree_;
   LayoutPage layout_;
   MenusPage menus_;
   HorizontalBox footer_;

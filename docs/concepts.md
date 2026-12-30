@@ -166,6 +166,14 @@ and a vertical scrollbar on body-row overflow; `Table` never derives from `Conta
 `TableSource{source}` adapts by reference; `TableSource{rows}` is a non-owning vector view (an rvalue vector is
 owned), `TableSource<Index>::owned(rows)` copies an lvalue vector, and `TableSource{size, row}` wraps a function pair.
 
+A `TreeTable<Index>` derives from `Table<Index>` and displays a collapsible hierarchy from a `TreeTableSource<Index>`
+(the same adapter pattern over node rows, roots, and children). It flattens currently expanded nodes into a
+`TableSource`, keeps the base table's headers, columns, scrolling, and selection, and prefixes the first text cell
+with a box-drawing outline (`├─`, `└─`, `│ `, plus `▾`/`▸` branch markers) configured by `UiStyle::tree`. Visible
+row indices remain the base table's selection indices while `visibleNode()`/`visibleIndex()` map to stable node ids;
+Left/Right/Space and an outline click toggle branches, emitting `TreeTableEvent` for user changes. A boolean first
+cell keeps its checkbox behavior without a text outline; other boolean columns are unaffected.
+
 `FocusScope` is the general mechanism behind that plug: a scope attaches to an owning widget, is traversed right
 after it, and loops through its local weak widget order like a subroutine, leaving at its boundary; scopes attached to
 widgets inside another scope nest recursively. `FocusGroup` remains the one-Tab-stop grouping used by menus and button

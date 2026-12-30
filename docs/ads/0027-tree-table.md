@@ -1,0 +1,68 @@
+@page adr_tree_table Collapsible hierarchy tables derive from Table
+
+**Status:** accepted.
+
+## Context
+
+The table stack (`TableSource`, `Table`, `TableDelegate`) renders flat rows with headers, columns, scrolling, and
+selection, but a hierarchy also needs nodes that can be folded, an outline that shows sibling relationships, and
+navigation that skips hidden descendants. Reimplementing table geometry and painting for a tree would duplicate the
+table renderer and its delegate seams.
+
+## Decision
+
+Add `TreeTable<Index>` in `src/ui/tree_table.hh`, derived from `Table<Index>`, plus:
+
+- `TreeTableSource<Index>` and `TreeTableNode<Index>` in `src/ui/tree_table_source.hh`. A source exposes the
+  total node count, rows by node id, ordered root ids, and ordered direct child ids. Adapters cover duck-typed
+  sources, a virtual `TreeTableSourceInterface`, vector-backed nodes (non-owning lvalue, owning rvalue,
+  `owned()`), and four-function sources. Node ids are stable source indices; visible row indices are separate.
+- `TreeTableEvent` in `src/ui/tree_table_event.hh`, reporting a user expansion change with the node id, the new
+  expanded state, and the raw first-cell text.
+
+`TreeTable` keeps the collapsed-node set and flattens currently reachable nodes in depth-first order into a
+`TableSource<Index>` installed on the base table. Base `Table` continues to own headers, column widths, row
+height, row-format widgets, current/scroll state, keyboard/mouse navigation, scrollbar painting, and
+`SelectEvent`/`ActivateEvent` emission. `Table` adds protected virtual hooks for input handlers, a protected
+`moveCurrent()`, and a protected virtual `eventItem()` so a derived table can intercept tree keys and keep the
+outline decoration out of event payloads.
+
+The first text cell of each visible row is prefixed with an outline built from `UiStyle::tree`: ancestor
+continuation segments (`│ ` or two spaces), a `├─`/`└─` sibling connector, and a `▾ `/`▸ ` branch marker or leaf
+slot. For example:
+
+```
+├─▾ Documents
+│  ├─▾ Work
+│  │  └─  Report.txt
+│  └─  Pictures
+└─▾ Shared
+   └─  Team
+```
+
+The prefix is included in the row cells the base table measures and paints, so automatic first-column width grows
+to fit the outline and a first-column `Label`/`TextInput` format receives the decorated text. A boolean first cell
+keeps its widget behavior (for example a default `Checkbox`) and is not given a text outline; a boolean column in
+another position is unaffected. Because visible-row indices shift when branches fold, `TreeTable` maps through
+stable node ids: `visibleNode()`, `visibleIndex()`, and `currentNode()`. Collapsing an ancestor of the current row
+moves the current row to the collapsed ancestor; expanding preserves the current node. Programmatic `collapse()`,
+`expand()`, and `toggle()` are silent; user changes in `handleKey()`/`handleMouseButton()` emit `TreeTableEvent`.
+Left collapses or moves to the parent, Right expands or moves to the first child, Space toggles a branch, and a
+click on a branch row's outline selects and toggles it. The base table's `SelectEvent`/`ActivateEvent` indices are
+visible-row indices and their item text is the raw first cell.
+
+All rendering remains inside `src/ui`; no `src/term` changes are needed. `TreeTable` does not derive from
+`Container`; the hierarchy source is a value with documented weak references.
+
+## Consequences
+
+- Tree rows reuse the table's delegate, column sizing, fixed header, scrolling, row-format map, and selection
+  behavior instead of maintaining a parallel renderer.
+- Visible-row and node-id APIs are separate; applications use `visibleNode()` when handling base table events and
+  node ids for programmatic expansion.
+- An outline depends on the first cell being text (or a format widget that displays its text). A boolean first
+  cell remains a checkbox without an outline; this is documented and covered by tests with a boolean second column.
+- The visible-row source is rebuilt from the tree source when expansion or topology changes; bounded preferred-size
+  scans still apply to the flattened visible rows, and a cycle or repeated node id in a malformed source throws
+  instead of looping.
+- Style changes regenerate prefixes and re-run base table measurement through `restyle()`.

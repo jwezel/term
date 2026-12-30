@@ -49,6 +49,20 @@ struct ToggleGlyphs {
   std::string_view checked{"[✓]"};   ///< Glyph when checked.
 };
 
+/// Glyphs of a tree table's hierarchy outline and expansion markers
+///
+/// The default segments are two display columns wide; ancestor continuation segments make up the indentation
+/// of deeper nodes, the branch/last glyph connects a node to its siblings, and the expansion marker follows it.
+struct TreeGlyphs {
+  std::string_view branch{"├─"};    ///< Connector for a node followed by a sibling.
+  std::string_view last{"└─"};      ///< Connector for the last sibling.
+  std::string_view vertical{"│ "};  ///< Continuation of an ancestor that has a following sibling.
+  std::string_view blank{"  "};     ///< Indentation below an ancestor without a following sibling.
+  std::string_view expanded{"▾ "};  ///< Marker for an expanded branch.
+  std::string_view collapsed{"▸ "}; ///< Marker for a collapsed branch.
+  std::string_view leaf{"  "};      ///< Marker slot for a leaf.
+};
+
 /// Compatibility alias for existing checkbox style code.
 using CheckboxGlyphs = ToggleGlyphs;
 
@@ -102,6 +116,7 @@ struct UiStyle {
   ScrollBarGlyphs scrollBarHorizontal{"─", "█"}; ///< Glyphs of a horizontal scrollbar.
   ToggleGlyphs checkbox{}; ///< Checkbox glyphs.
   ToggleGlyphs radioButton{"( )", "(•)"}; ///< Radio-button glyphs.
+  TreeGlyphs tree{}; ///< Tree-table hierarchy outline glyphs.
 };
 
 ///

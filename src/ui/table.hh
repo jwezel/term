@@ -654,6 +654,7 @@ struct Table: Widget {
     }
   }
 
+  protected:
   void moveCurrent(Index index, const Event &event) {
     if (index < 0 or index >= count_ or index == current_) {
       return;
@@ -662,18 +663,26 @@ struct Table: Widget {
     current_ = index;
     scrollToCurrent();
     render();
-    const auto currentRow{row(index)};
     emit(
       SelectEvent{
         UiEvent::causeOf(event),
         static_cast<ListIndex>(index),
         static_cast<ListIndex>(previous),
-        currentRow.empty()? Text{}: tableCell(currentRow, 0)
+        eventItem(index)
       }
     );
   }
 
-  auto handleKey(const Event &event) -> bool {
+  /// Get the item text reported by selection and activation events
+  ///
+  /// Defaults to the first cell of the row; derived tables can override it to keep a display decoration out of
+  /// the event payload.
+  [[nodiscard]] virtual auto eventItem(Index index) const -> Text {
+    const auto row{this->row(index)};
+    return row.empty()? Text{}: tableCell(row, 0);
+  }
+
+  virtual auto handleKey(const Event &event) -> bool {
     const auto key{event.as<KeyEvent>().key()};
     const auto currentIndex{current_};
     const auto page{std::max<Dim>(1, bodyCapacity())};
@@ -704,12 +713,11 @@ struct Table: Widget {
 
       case Key::Enter:
       if (currentIndex >= 0 and currentIndex < count_) {
-        const auto currentRow{row(currentIndex)};
         emit(
           ActivateEvent{
             UiEvent::causeOf(event),
             static_cast<ListIndex>(currentIndex),
-            currentRow.empty()? Text{}: tableCell(currentRow, 0)
+            eventItem(currentIndex)
           }
         );
       }
@@ -720,7 +728,7 @@ struct Table: Widget {
     }
   }
 
-  auto handleMouseButton(const Event &event) -> bool {
+  virtual auto handleMouseButton(const Event &event) -> bool {
     const auto &mouse{event.as<MouseButtonEvent>()};
     if (mouse.modifiers().mod5) {
       if (mouse.action() == MouseAction::Down) {
@@ -748,7 +756,7 @@ struct Table: Widget {
     return true;
   }
 
-  auto handleMouseMove(const Event &event) -> bool {
+  virtual auto handleMouseMove(const Event &event) -> bool {
     const auto &mouse{event.as<MouseMoveEvent>()};
     if (scrollBarMouseMove(mouse.position())) {
       return true;
@@ -764,6 +772,7 @@ struct Table: Widget {
     return true;
   }
 
+  private:
   TableSource<Index> source_;
   TableRow headers_;
   std::size_t preferredScanLimit_{256};

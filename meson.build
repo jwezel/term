@@ -107,6 +107,9 @@ headers = [
   'src/ui/table.hh',
   'src/ui/table_delegate.hh',
   'src/ui/table_source.hh',
+  'src/ui/tree_table.hh',
+  'src/ui/tree_table_event.hh',
+  'src/ui/tree_table_source.hh',
   'src/ui/text_area.hh',
   'src/ui/text_buffer.hh',
   'src/ui/text_input.hh',
@@ -169,6 +172,7 @@ test_exe = executable(
   'test/ui/test_layout_weights.cc',
   'test/ui/test_tab_view.cc',
   'test/ui/test_table.cc',
+  'test/ui/test_tree_table.cc',
   link_with: shlib,
   dependencies: [test_dep, lib_dep],
   include_directories: lib_incdir
@@ -241,6 +245,7 @@ if doxygen.found()
     'docs/ads/0024-view-port.md',
     'docs/ads/0025-tab-view-focus-scope.md',
     'docs/ads/0026-table-widget.md',
+    'docs/ads/0027-tree-table.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -293,6 +298,7 @@ if doxygen.found()
     'docs/ads/0024-view-port.md',
     'docs/ads/0025-tab-view-focus-scope.md',
     'docs/ads/0026-table-widget.md',
+    'docs/ads/0027-tree-table.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )
