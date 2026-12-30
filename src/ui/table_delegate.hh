@@ -112,6 +112,14 @@ struct TableDelegate {
   /// Get the width of a column
   [[nodiscard]] auto columnWidth(Dim column) const -> Dim;
 
+  /// Whether a column paints the cell's text
+  ///
+  /// Default text columns and `Label`/`TextInput` format widgets render the cell text; a format widget that replaces
+  /// text rendering (for example a `Checkbox`) does not. Derived delegates can override this.
+  ///
+  /// @param[in]  column  The column number
+  [[nodiscard]] virtual auto rendersCellText(Dim column) const -> bool;
+
   /// Set all column widths
   void columns(const std::vector<Dim> &widths);
 

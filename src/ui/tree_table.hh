@@ -296,7 +296,10 @@ struct TreeTable: Table<Index> {
       const auto rowIndex{this->itemAt(mouse.position())};
       const auto *entry{entryAt(rowIndex)};
       if (entry and entry->hasChildren) {
-        const auto hasOutline{not tableRowCell(source_.row(entry->node), 0).isBool()};
+        const auto hasOutline{
+          this->delegate().rendersCellText(0) and
+          not tableRowCell(source_.row(entry->node), 0).isBool()
+        };
         if (hasOutline) {
           const auto localX{mouse.position().x() - this->bounds().x1()};
           const auto firstWidth{this->delegate().columnWidth(0)};
@@ -351,6 +354,22 @@ struct TreeTable: Table<Index> {
     return tableCell(nodeRow(node), 0);
   }
 
+  [[nodiscard]] auto decorateFirstCell(const Text &cell, const std::string &prefix) const -> Text {
+    auto prefixText{
+      cell.height() > 0 and cell.width() > 0?
+      Text{prefix, cell[Vector{0, 0}].attributes}:
+      Text{prefix}
+    };
+    if (cell.height() == 0) {
+      return prefixText;
+    }
+    const auto prefixWidth{prefixText.width()};
+    Text combined{Space, Vector{toDim(prefixWidth + cell.width()), cell.height()}};
+    combined.patch(prefixText, Vector{0, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::replace);
+    combined.patch(cell, Vector{prefixWidth, 0}, AttributeMode::replace, AttributeMode::replace, AttributeMode::replace);
+    return combined;
+  }
+
   [[nodiscard]] auto decoratedRow(Index visibleIndex) const -> TableRow {
     const auto *entry{entryAt(visibleIndex)};
     if (not entry) {
@@ -364,13 +383,7 @@ struct TreeTable: Table<Index> {
       return TableRow{TableCell{Text{entry->prefix}}};
     }
     if (not row[0].isBool()) {
-      // Text's string conversion ends every line with '\n'; drop only that final delimiter so an intentionally
-      // empty last cell line is preserved.
-      auto text{static_cast<std::string>(row[0].text())};
-      if (not text.empty() and text.back() == '\n') {
-        text.pop_back();
-      }
-      row[0] = TableCell{Text{entry->prefix + text}};
+      row[0] = TableCell{decorateFirstCell(row[0].text(), entry->prefix)};
     }
     return row;
   }

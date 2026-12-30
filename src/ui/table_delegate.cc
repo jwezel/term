@@ -75,6 +75,17 @@ auto TableDelegate::columnWidth(Dim column) const -> Dim {
   return widths_[static_cast<std::size_t>(column)];
 }
 
+auto TableDelegate::rendersCellText(Dim column) const -> bool {
+  if (column < 0) {
+    return false;
+  }
+  if (const auto entry{format_.find(column)}; entry != format_.end() and entry->second) {
+    const auto *widget{entry->second};
+    return dynamic_cast<const Label *>(widget) or dynamic_cast<const TextInput *>(widget);
+  }
+  return column < static_cast<Dim>(columns_.size());
+}
+
 void TableDelegate::columns(const std::vector<Dim> &widths) {
   widths_ = widths;
   if (widths_.size() < columns_.size()) {

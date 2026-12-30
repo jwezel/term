@@ -419,6 +419,7 @@ TEST_CASE("Tree table") {
       ' '_C
     };
     CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{18, 6, 3}));
+    CHECK(table.delegate().rendersCellText(0));
     CHECK_EQ(label.content(), Text{"  └─  Team"});
     const auto screen{std::string{term.display().text()[Rectangle{0, 0, 40, 10}]}};
     CHECK_NE(screen.find("├─▾ Documents"), std::string::npos);
@@ -430,6 +431,59 @@ TEST_CASE("Tree table") {
     term.runEvent();
     CHECK_EQ(table.current(), i2{1});
     CHECK(table.expanded(1));
+  }
+
+  SUBCASE("Tree table preserves styled first cells when decorating") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TreeTableNode<i2>> nodes{
+      {jwezel::ui::TableRow{Text{"Styled", jwezel::CharAttributes{jwezel::RgbRed}}}, {}}
+    };
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 30, 8},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      jwezel::ui::TableRow{Text{"Name"}}
+    };
+    const auto styledCell{table.row(0)[0].text()};
+    CHECK_EQ(styledCell.width(), jwezel::Dim{10});
+    CHECK_EQ(std::string{styledCell}, std::string{"└─  Styled\n"});
+    CHECK(styledCell[Vector{0, 0}].attributes.fg == jwezel::RgbRed);
+    CHECK(styledCell[Vector{4, 0}].attributes.fg == jwezel::RgbRed);
+  }
+
+  SUBCASE("Tree table suppresses outline hotspots when a column widget replaces text") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TreeTableNode<i2>> nodes{
+      {jwezel::ui::TableRow{Text{"Parent"}}, {1}},
+      {jwezel::ui::TableRow{Text{"Child"}}, {}}
+    };
+    jwezel::ui::TableDelegate delegate{w1, 1, {}, ' '_C};
+    jwezel::ui::Checkbox marker{delegate.viewPort(), Rectangle{0, 0, 1, 1}, Text{}, false, ' '_C};
+    delegate.rowFormat({{0, &marker}});
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 30, 8},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      delegate,
+      jwezel::ui::TableRow{Text{"Node"}},
+      {},
+      ' '_C
+    };
+    CHECK_FALSE(table.delegate().rendersCellText(0));
+    const auto screen{std::string{term.display().text()[Rectangle{0, 0, 30, 8}]}};
+    CHECK_EQ(screen.find("├"), std::string::npos);
+    CHECK_EQ(screen.find("└"), std::string::npos);
+    send(inputWrite, "\x1b[<0;1;2M");
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;1;2m");
+    term.runEvent();
+    CHECK(table.expanded(0));
+    CHECK_EQ(table.size(), i2{2});
+    CHECK_EQ(table.current(), i2{0});
   }
 
   SUBCASE("Tree table keeps checkbox behavior in a boolean first column") {

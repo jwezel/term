@@ -39,10 +39,9 @@ receives mouse clicks while the `ui::Window` that owns the popup keeps the focus
 
 List data is provided through `ListSource<Index>`, a value adapter over a lazy source, vector, function pair, or
 runtime interface. `TableSource<Index>` adapts the same way onto rows of cell `Text` values; `TreeTable<Index>`
-adds collapsible hierarchy nodes and an outline by decorating the first cell text on the same table delegate, with
-`Table` header and body rows painted through a `TableDelegate` whose owned `ViewPort` is positioned at each row's
-upper-left corner, with
-columns as `jwezel::Surface::Element`s on the delegate's content `Surface`. Default columns are one-line
+adds collapsible hierarchy nodes and decorates the first cell text with the hierarchy outline. Header and body
+rows are painted through a `TableDelegate` whose owned `ViewPort` is positioned at each row's upper-left corner,
+with columns as `jwezel::Surface::Element`s on the delegate's content `Surface`. Default columns are one-line
 `TextElement`s with scanned widths; widget/box columns are possible because the delegate view port is a
 `SurfaceHost`. `ListView<Index>` owns the scrolling/current/selection mechanics and asks the source only for rows
 needed to render or measure it. `ListPopup` is the one-choice view shared by `DropDown` and `Menu`.
