@@ -71,11 +71,16 @@ auto toListIndex(std::size_t value) -> Index {
   return static_cast<Index>(value);
 }
 
-///
+/// Virtual list source interface
+template<std::signed_integral Index>
+struct ListSourceInterface;
+
 /// A list source as a value: the two functions a list needs, owned by the widget
 ///
-/// This is the layer that `ListView` stores. It can wrap a duck-typed source, a `ListSourceInterface`, a vector, or
-/// two lambdas. The adapters that take a reference keep a weak reference: the source must outlive the list.
+/// This is the layer that `ListView` stores. It can be constructed from a duck-typed source, a
+/// `ListSourceInterface`, a vector, or two functions. Constructors that take a reference keep a weak reference: the
+/// source must outlive the list. A vector lvalue is a non-owning view; a vector rvalue is owned. Use `owned()` to copy
+/// an lvalue vector into an owned source.
 ///
 /// @tparam     Index  The index type
 template<std::signed_integral Index = ListIndex>
@@ -90,13 +95,70 @@ class ListSource {
   ListSource() = default;
 
   ///
-  /// Create ListSource
+  /// Create ListSource from size and item functions
   ///
   /// @param[in]  size  The function that reports the number of items
   /// @param[in]  item  The function that returns an item
   ListSource(SizeFunction size, ItemFunction item):
   size_{std::move(size)},
   item_{std::move(item)}
+  {}
+
+  ///
+  /// Create a non-owning source view of a vector of items
+  ///
+  /// The vector must outlive the list. The default index is `ListIndex`; specify another index explicitly as in
+  /// `ListSource<i2>{items}` for a smaller list.
+  ///
+  /// @param[in]  items  The items
+  explicit ListSource(const std::vector<Text> &items):
+  size_{[&items] { return toListIndex<Index>(items.size()); }},
+  item_{[&items](Index index) { return items[static_cast<std::size_t>(index)]; }}
+  {}
+
+  ///
+  /// Create a source that owns a vector of items
+  ///
+  /// @param[in]  items  The items
+  explicit ListSource(std::vector<Text> &&items):
+  size_{},
+  item_{}
+  {
+    auto owner{std::make_shared<const std::vector<Text>>(std::move(items))};
+    size_ = [owner] { return toListIndex<Index>(owner->size()); };
+    item_ = [owner](Index index) { return (*owner)[static_cast<std::size_t>(index)]; };
+  }
+
+  ///
+  /// Create a source that owns a copy of a vector of items
+  ///
+  /// @param[in]  items  The items
+  [[nodiscard]] static auto owned(std::vector<Text> items) -> ListSource {
+    return ListSource{std::move(items)};
+  }
+
+  ///
+  /// Adapt a duck-typed source
+  ///
+  /// The source must outlive the list. Its `size()` return type must match the index type.
+  ///
+  /// @param[in]  source  The source
+  template<class S>
+    requires ListSourceLike<S> and std::same_as<SourceIndex<S>, Index>
+  explicit ListSource(const S &source):
+  size_{[&source] { return source.size(); }},
+  item_{[&source](Index index) { return sourceItem(source, index); }}
+  {}
+
+  ///
+  /// Adapt a virtual list source
+  ///
+  /// The source must outlive the list.
+  ///
+  /// @param[in]  source  The source
+  explicit ListSource(ListSourceInterface<Index> &source):
+  size_{[&source] { return source.size(); }},
+  item_{[&source](Index index) { return source.item(index); }}
   {}
 
   ///
@@ -127,7 +189,7 @@ class ListSource {
 ///
 /// A list source that is an object with virtual functions, for run-time polymorphism
 ///
-/// Adapt it with `listSource(source)`, which keeps a weak reference; the source must outlive the list.
+/// Construct `ListSource` from it by reference; the source must outlive the list.
 ///
 /// @tparam     Index  The index type
 template<std::signed_integral Index = ListIndex>
@@ -139,68 +201,27 @@ struct ListSourceInterface {
   [[nodiscard]] virtual auto item(Index index) const -> Text = 0;
 };
 
-///
-/// Adapt a duck-typed source
-///
-/// The source must outlive the list. Its `size()` return type selects the index type.
-///
-/// @param[in]  source  The source
+/// Deduce the source index type of a duck-typed list source
 template<class S>
   requires ListSourceLike<S>
-auto listSource(const S &source) -> ListSource<SourceIndex<S>> {
-  using Index = SourceIndex<S>;
-  return ListSource<Index>{
-    [&source] { return source.size(); },
-    [&source](Index index) { return sourceItem(source, index); }
-  };
-}
+ListSource(const S &) -> ListSource<SourceIndex<S>>;
 
-///
-/// Make a non-owning source view of a vector of items
-///
-/// The vector must outlive the list. The default index is `ListIndex`; pass another index type explicitly for a
-/// smaller list, as in `listSource<i2>(items)`.
-///
-/// @param[in]  items  The items
-template<std::signed_integral Index = ListIndex>
-auto listSource(const std::vector<Text> &items) -> ListSource<Index> {
-  return ListSource<Index>{
-    [&items] { return toListIndex<Index>(items.size()); },
-    [&items](Index index) { return items[static_cast<std::size_t>(index)]; }
-  };
-}
+/// Deduce the default index type for a non-owning vector view
+ListSource(const std::vector<Text> &) -> ListSource<ListIndex>;
 
-///
-/// Make a source that owns its items
-///
-/// @param[in]  items  The items
-template<std::signed_integral Index = ListIndex>
-auto ownedListSource(std::vector<Text> items) -> ListSource<Index> {
-  auto owned{std::make_shared<const std::vector<Text>>(std::move(items))};
-  return ListSource<Index>{
-    [owned] { return toListIndex<Index>(owned->size()); },
-    [owned](Index index) { return (*owned)[static_cast<std::size_t>(index)]; }
-  };
-}
+/// Deduce the default index type for an owning vector source
+ListSource(std::vector<Text> &&) -> ListSource<ListIndex>;
 
-///
-/// Make a source from a size function and an item function
-///
-/// The index type is the result type of the size function.
-///
-/// @param[in]  size  The size function
-/// @param[in]  item  The item function
+/// Deduce the index type of a virtual list source
+template<std::signed_integral Index>
+ListSource(ListSourceInterface<Index> &) -> ListSource<Index>;
+
+/// Deduce the index type of a size and item function pair
 template<class Size, class Item>
   requires std::signed_integral<std::invoke_result_t<Size>> and
            requires(Item item, std::invoke_result_t<Size> index) {
              { item(index) } -> std::convertible_to<Text>;
            }
-auto listSource(Size size, Item item) -> ListSource<std::invoke_result_t<Size>> {
-  using Index = std::invoke_result_t<Size>;
-  return ListSource<Index>{
-    std::function<Index()>{std::move(size)},
-    std::function<Text(Index)>{std::move(item)}
-  };
-}
+ListSource(Size, Item) -> ListSource<std::invoke_result_t<Size>>;
 
 } // namespace jwezel::ui

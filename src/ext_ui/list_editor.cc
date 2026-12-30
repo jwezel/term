@@ -16,7 +16,7 @@ HorizontalBox{
   }
 },
 choices_{std::move(choices)},
-list_{host, listSource<ListIndex>(choices_), SelectionMode::multiple},
+list_{host, ListSource<ListIndex>{choices_}, SelectionMode::multiple},
 controls_{
   *this,
   RectangleDefault,

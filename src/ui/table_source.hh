@@ -133,10 +133,15 @@ auto toTableRow(const R &row) -> TableRow {
   return tableRowCell(row, column).text();
 }
 
+template<std::signed_integral Index>
+struct TableSourceInterface;
+
 /// A table source as a value: the two functions a table needs, owned by the widget
 ///
-/// This is the layer `Table` stores. It can wrap a duck-typed source, a `TableSourceInterface`, a vector of rows, or
-/// two lambdas. Adapters that take a reference keep a weak reference; the source must outlive the table.
+/// This is the layer `Table` stores. It can be constructed from a duck-typed source, a `TableSourceInterface`, a
+/// vector of rows, or two functions. Constructors that take a reference keep a weak reference; the source must
+/// outlive the table. A vector lvalue is a non-owning view; a vector rvalue is owned. Use `owned()` to copy an lvalue
+/// vector into an owned source.
 ///
 /// @tparam     Index  The index type
 template<std::signed_integral Index = TableIndex>
@@ -150,13 +155,64 @@ class TableSource {
 
   TableSource() = default;
 
-  /// Create TableSource
+  /// Create TableSource from size and row functions
   ///
   /// @param[in]  size  The function that reports the number of rows
   /// @param[in]  row   The function that returns one row
   TableSource(SizeFunction size, RowFunction row):
   size_{std::move(size)},
   row_{std::move(row)}
+  {}
+
+  /// Create a non-owning source view of a vector of rows
+  ///
+  /// The vector must outlive the table.
+  ///
+  /// @param[in]  rows  The rows
+  explicit TableSource(const std::vector<TableRow> &rows):
+  size_{[&rows] { return toListIndex<Index>(rows.size()); }},
+  row_{[&rows](Index index) { return rows[static_cast<std::size_t>(index)]; }}
+  {}
+
+  /// Create a source that owns a vector of rows
+  ///
+  /// @param[in]  rows  The rows
+  explicit TableSource(std::vector<TableRow> &&rows):
+  size_{},
+  row_{}
+  {
+    auto owner{std::make_shared<const std::vector<TableRow>>(std::move(rows))};
+    size_ = [owner] { return toListIndex<Index>(owner->size()); };
+    row_ = [owner](Index index) { return (*owner)[static_cast<std::size_t>(index)]; };
+  }
+
+  /// Create a source that owns a copy of a vector of rows
+  ///
+  /// @param[in]  rows  The rows
+  [[nodiscard]] static auto owned(std::vector<TableRow> rows) -> TableSource {
+    return TableSource{std::move(rows)};
+  }
+
+  /// Adapt a duck-typed source
+  ///
+  /// The source must outlive the table. Its `size()` return type must match the index type.
+  ///
+  /// @param[in]  source  The source
+  template<class S>
+    requires TableSourceLike<S> and std::same_as<SourceIndex<S>, Index>
+  explicit TableSource(const S &source):
+  size_{[&source] { return source.size(); }},
+  row_{[&source](Index index) { return toTableRow(source.row(index)); }}
+  {}
+
+  /// Adapt a virtual table source
+  ///
+  /// The source must outlive the table.
+  ///
+  /// @param[in]  source  The source
+  explicit TableSource(TableSourceInterface<Index> &source):
+  size_{[&source] { return source.size(); }},
+  row_{[&source](Index index) { return source.row(index); }}
   {}
 
   /// Get the number of rows
@@ -183,7 +239,7 @@ class TableSource {
 
 /// A table source that is an object with virtual functions, for run-time polymorphism
 ///
-/// Adapt it with `tableSource(source)`, which keeps a weak reference; the source must outlive the table.
+/// Construct `TableSource` from it by reference; the source must outlive the table.
 ///
 /// @tparam     Index  The index type
 template<std::signed_integral Index = TableIndex>
@@ -195,76 +251,27 @@ struct TableSourceInterface {
   [[nodiscard]] virtual auto row(Index index) const -> TableRow = 0;
 };
 
-/// Adapt a duck-typed table source
-///
-/// The source must outlive the table. Its `size()` return type selects the index type.
-///
-/// @param[in]  source  The source
+/// Deduce the source index type of a duck-typed table source
 template<class S>
   requires TableSourceLike<S>
-auto tableSource(const S &source) -> TableSource<SourceIndex<S>> {
-  using Index = SourceIndex<S>;
-  return TableSource<Index>{
-    [&source] { return source.size(); },
-    [&source](Index index) { return toTableRow(source.row(index)); }
-  };
-}
+TableSource(const S &) -> TableSource<SourceIndex<S>>;
 
-/// Make a non-owning source view of a vector of rows
-///
-/// @param[in]  rows  The rows
-template<std::signed_integral Index = TableIndex>
-auto tableSource(const std::vector<TableRow> &rows) -> TableSource<Index> {
-  return TableSource<Index>{
-    [&rows] { return toListIndex<Index>(rows.size()); },
-    [&rows](Index index) { return rows[static_cast<std::size_t>(index)]; }
-  };
-}
+/// Deduce the default index type for a non-owning vector view
+TableSource(const std::vector<TableRow> &) -> TableSource<TableIndex>;
 
-/// Make a source that owns its rows
-///
-/// @param[in]  rows  The rows
-template<std::signed_integral Index = TableIndex>
-auto ownedTableSource(std::vector<TableRow> rows) -> TableSource<Index> {
-  auto owned{std::make_shared<const std::vector<TableRow>>(std::move(rows))};
-  return TableSource<Index>{
-    [owned] { return toListIndex<Index>(owned->size()); },
-    [owned](Index index) { return (*owned)[static_cast<std::size_t>(index)]; }
-  };
-}
+/// Deduce the default index type for an owning vector source
+TableSource(std::vector<TableRow> &&) -> TableSource<TableIndex>;
 
-/// Adapt a virtual table source
-///
-/// The source must outlive the table.
-///
-/// @param[in]  source  The source
+/// Deduce the index type of a virtual table source
 template<std::signed_integral Index>
-auto tableSource(TableSourceInterface<Index> &source) -> TableSource<Index> {
-  return TableSource<Index>{
-    [&source] { return source.size(); },
-    [&source](Index index) { return source.row(index); }
-  };
-}
+TableSource(TableSourceInterface<Index> &) -> TableSource<Index>;
 
-/// Make a source from a size function and a row function
-///
-/// The index type is the result type of the size function.
-///
-/// @param[in]  size  The size function
-/// @param[in]  row   The row function
+/// Deduce the index type of a size and row function pair
 template<class Size, class Row>
   requires std::signed_integral<std::invoke_result_t<Size>> and
            requires(Row row, std::invoke_result_t<Size> index) {
              { row(index) } -> TableRowLike;
            }
-auto tableSource(Size size, Row row) -> TableSource<std::invoke_result_t<Size>> {
-  using Index = std::invoke_result_t<Size>;
-  return TableSource<Index>{
-    std::function<Index()>{std::move(size)},
-    std::function<TableRow(Index)>{
-      [row = std::move(row)](Index index) { return toTableRow(row(index)); }
-    }
-  };
-}
+TableSource(Size, Row) -> TableSource<std::invoke_result_t<Size>>;
 
 } // namespace jwezel::ui

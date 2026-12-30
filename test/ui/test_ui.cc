@@ -2567,10 +2567,10 @@ TEST_CASE("UI Window") {
     auto cancelled{0};
     jwezel::ui::Action cancel{[&cancelled] {++cancelled;}, {jwezel::Key::Escape}};
     w1.add(cancel);
-    const auto source{jwezel::ui::listSource(
+    const auto source{jwezel::ui::ListSource{
       []() -> jwezel::i1 {return 3;},
       [](jwezel::i1 index) {return Text{std::to_string(index)};}
-    )};
+    }};
     auto list{jwezel::ui::ListBox<jwezel::i1>{w1, Rectangle{0, 0, 18, 4}, source}}; // content-relative
     std::vector<std::pair<jwezel::ui::ListIndex, bool>> changes;
     std::vector<jwezel::ui::ListIndex> activated;
@@ -2748,13 +2748,13 @@ TEST_CASE("UI Window") {
     CHECK_EQ(replacements.size(), 1); // programmatic changes are silent
 
     auto itemCalls{0};
-    const auto lazySource{jwezel::ui::listSource(
+    const auto lazySource{jwezel::ui::ListSource{
       []() -> jwezel::i1 {return 100;},
       [&itemCalls](jwezel::i1) {
         ++itemCalls;
         return Text{"row"};
       }
-    )};
+    }};
     auto lazy{jwezel::ui::ListBox<jwezel::i1>{w1, Rectangle{1, 10, 19, 11}, lazySource}};
     lazy.preferredScanLimit(2);
     itemCalls = 0;
@@ -4359,7 +4359,7 @@ TEST_CASE("UI Window") {
       for (int i = 0; i < 10; ++i) {
         items.emplace_back(std::format("Item {}", i));
       }
-      auto list{jwezel::ui::ListBox(w1, Rectangle{1, 1, 15, 5}, jwezel::ui::listSource(items))};
+      auto list{jwezel::ui::ListBox(w1, Rectangle{1, 1, 15, 5}, jwezel::ui::ListSource{items})};
       CHECK_EQ(list.current(), 0);
       CHECK_EQ(glyph(15, 2), U'█'); // 4 rows, 4 of 10 visible: thumb 2 at the top
       CHECK_EQ(glyph(15, 3), U'█');

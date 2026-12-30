@@ -119,8 +119,9 @@ struct ContactSource {
   }
 };
 
+ContactSource source{people};
 jwezel::ui::ListBox<jwezel::i1> contacts{
-  window, area, jwezel::ui::listSource(ContactSource{people})
+  window, area, jwezel::ui::ListSource{source}
 };
 ```
 

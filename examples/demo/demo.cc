@@ -731,7 +731,7 @@ struct ContactsWindow {
   window_{ui, mainBackground, area, Text{" Saved contacts "}, nullptr, &mainColors},
   heading_{window_, Rectangle{2, 1, 46, 2}, Text{"Space selects  Drag selects range"}},
   source_{contacts},
-  list_{window_, Rectangle{2, 2, 46, 10}, jwezel::ui::listSource(source_)},
+  list_{window_, Rectangle{2, 2, 46, 10}, jwezel::ui::ListSource{source_}},
   help_{window_, Rectangle{2, 10, 46, 11}, Text{"Delete removes 0 selected"}},
   footer_{window_, Rectangle{2, 11, 46, 12}, Text{"Ctrl-drag extends  ·  Esc clears/closes"}},
   removeSelected_{[this, log] {remove(log);}, {Key::Delete}},

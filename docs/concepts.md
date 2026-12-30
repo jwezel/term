@@ -108,9 +108,10 @@ A list source reports its count from `size()` and provides each row with either 
 the source's index type, so `ListBox<i1>` can use an `i1` source and a larger list can choose `i2` or the default
 `ListIndex` (`i8`). Both source and widget APIs support `item(index)` and `operator[](index)`.
 
-`listSource(source)` adapts a concept-based source or a `ListSourceInterface` by reference; the original object must
-outlive its widget. `listSource(items)` is a non-owning vector view. `ownedListSource(items)` keeps a copy of the vector
-alive with the source. A pair of size/item functions can be wrapped directly with `listSource(size, item)`. The widgets
+`ListSource{source}` adapts a concept-based source or a `ListSourceInterface` by reference; the original object must
+outlive its widget. `ListSource{items}` is a non-owning vector view; a vector rvalue is owned. `ListSource<Index>::owned(items)`
+keeps a copy of the vector alive with the source. A pair of size/item functions can be wrapped directly with
+`ListSource{size, item}`. The widgets
 store this small `ListSource<Index>` value and request only the rows they need. Preferred width scans at most 256 rows
 by default, and preferred height is capped at eight rows; both limits can be changed.
 
@@ -162,6 +163,8 @@ explicit widths, `rowHeight()`, and `headerHeight()` override the automatic size
 a `SurfaceHost`, custom delegates may also use widget columns and nested vertical or horizontal `Box` layouts, which
 remain `Surface::Element`s on the delegate surface. The table keeps current-row selection, keyboard/mouse scrolling,
 and a vertical scrollbar on body-row overflow; `Table` never derives from `Container`.
+`TableSource{source}` adapts by reference; `TableSource{rows}` is a non-owning vector view (an rvalue vector is
+owned), `TableSource<Index>::owned(rows)` copies an lvalue vector, and `TableSource{size, row}` wraps a function pair.
 
 `FocusScope` is the general mechanism behind that plug: a scope attaches to an owning widget, is traversed right
 after it, and loops through its local weak widget order like a subroutine, leaving at its boundary; scopes attached to

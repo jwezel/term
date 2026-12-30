@@ -52,7 +52,7 @@ auto DropDown::onSelect(const Handler &handler) -> int {
 }
 
 auto DropDown::popupItems() -> ListSource<ListIndex> {
-  return listSource(items_);
+  return ListSource{items_};
 }
 
 void DropDown::popupActivate(ListIndex index, const Event &event) {

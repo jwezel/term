@@ -87,14 +87,14 @@ TEST_CASE("Table") {
 
   SUBCASE("Table source adapters are lazy and index-typed") {
     const std::vector<jwezel::ui::TableRow> rows{{Text{"Ada"}, Text{"42"}}, {Text{"Grace"}, Text{"7"}}};
-    auto view{jwezel::ui::tableSource<i2>(rows)};
+    auto view{jwezel::ui::TableSource<i2>{rows}};
     CHECK_EQ(view.size(), i2{2});
     CHECK(view.row(0) == (jwezel::ui::TableRow{Text{"Ada"}, Text{"42"}}));
     CHECK(view[1] == (jwezel::ui::TableRow{Text{"Grace"}, Text{"7"}}));
     CHECK(jwezel::ui::tableCell(rows[0], 0) == Text{"Ada"});
     CHECK(jwezel::ui::tableCell(rows[0], 2) == Text{});
 
-    auto owned{jwezel::ui::ownedTableSource<i1>(rows)};
+    auto owned{jwezel::ui::TableSource<i1>::owned(rows)};
     CHECK_EQ(owned.size(), i1{2});
     CHECK(owned.row(1) == (jwezel::ui::TableRow{Text{"Grace"}, Text{"7"}}));
 
@@ -105,7 +105,7 @@ TEST_CASE("Table") {
       }
     };
     const DuckSource duck;
-    auto adapted{jwezel::ui::tableSource(duck)};
+    auto adapted{jwezel::ui::TableSource{duck}};
     CHECK_EQ(adapted.size(), i2{2});
     CHECK(adapted.row(1) == (jwezel::ui::TableRow{Text{"B"}}));
 
@@ -116,14 +116,14 @@ TEST_CASE("Table") {
       }
     };
     InterfaceSource interface;
-    auto virtualized{jwezel::ui::tableSource(interface)};
+    auto virtualized{jwezel::ui::TableSource{interface}};
     CHECK_EQ(virtualized.size(), i2{1});
     CHECK(virtualized.row(0) == (jwezel::ui::TableRow{Text{"C"}, Text{"3"}}));
 
-    auto functions{jwezel::ui::tableSource(
+    auto functions{jwezel::ui::TableSource{
       [] { return i1{1}; },
       [](i1) { return jwezel::ui::TableRow{Text{"D"}}; }
-    )};
+    }};
     CHECK_EQ(functions.size(), i1{1});
     CHECK(functions.row(0) == (jwezel::ui::TableRow{Text{"D"}}));
 
@@ -134,7 +134,7 @@ TEST_CASE("Table") {
       }
     };
     const TypedSource typedSource;
-    auto typed{jwezel::ui::tableSource(typedSource)};
+    auto typed{jwezel::ui::TableSource{typedSource}};
     CHECK_EQ(typed.row(0).size(), 2u);
     CHECK(not typed.row(0)[0].isBool());
     CHECK(typed.row(0)[1].isBool());
@@ -159,7 +159,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 4},
-      jwezel::ui::tableSource(source),
+      jwezel::ui::TableSource{source},
       jwezel::ui::TableRow{Text{"#"}, Text{"On"}}
     };
     CHECK_EQ(table.columnCount(), 2);
@@ -187,7 +187,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 4},
-      jwezel::ui::tableSource(source),
+      jwezel::ui::TableSource{source},
       delegate,
       jwezel::ui::TableRow{},
       {},
@@ -212,7 +212,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 4},
-      jwezel::ui::tableSource(source)
+      jwezel::ui::TableSource{source}
     };
     CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{2, 3}));
     jwezel::ui::Label flag{table.delegate().viewPort(), Rectangle{0, 0, 1, 1}, Text{}, ' '_C};
@@ -237,7 +237,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 20, 6},
-      jwezel::ui::tableSource(source)
+      jwezel::ui::TableSource{source}
     };
     CHECK(table.columnWidths() == (std::vector<jwezel::Dim>{2, 3}));
     CHECK_EQ(table.rowHeight(), 2);
@@ -252,7 +252,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 20, 5},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       jwezel::ui::TableRow{Text{"Name"}, Text{"Age"}}
     };
     CHECK_EQ(table.columnCount(), 2);
@@ -290,7 +290,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 20, 3},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       jwezel::ui::TableRow{Text{"Name"}, Text{"Age"}}
     };
     CHECK(table.hasScrollBar());
@@ -313,7 +313,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 20, 5},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       jwezel::ui::TableRow{Text{"Name"}, Text{"Age"}},
       std::vector<jwezel::Dim>{8, 6}
     };
@@ -323,7 +323,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table narrow{
       w1,
       Rectangle{0, 0, 20, 5},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       jwezel::ui::TableRow{Text{"One"}, Text{"Two"}, Text{"Three"}},
       std::vector<jwezel::Dim>{5}
     };
@@ -333,29 +333,29 @@ TEST_CASE("Table") {
     jwezel::ui::Table dynamic{
       w1,
       Rectangle{0, 0, 20, 5},
-      jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+      jwezel::ui::TableSource<i2>{std::vector<jwezel::ui::TableRow>{
         {Text{"A"}, Text{"B"}}
-      })
+      }}
     };
     CHECK_EQ(dynamic.columnCount(), 2);
     CHECK_EQ(dynamic.delegate().columnCount(), 2);
-    dynamic.source(jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+    dynamic.source(jwezel::ui::TableSource<i2>{std::vector<jwezel::ui::TableRow>{
       {Text{"X"}, Text{"Y"}, Text{"Z"}}
-    }));
+    }});
     CHECK_EQ(dynamic.columnCount(), 3);
     CHECK_EQ(dynamic.delegate().columnCount(), 3);
     CHECK_EQ(std::string{term.display().text()[Rectangle{0, 0, 18, 1}]}.substr(0, 5), std::string{"X Y Z"});
 
-    dynamic.source(jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{{Text{"Q"}}}));
+    dynamic.source(jwezel::ui::TableSource<i2>{std::vector<jwezel::ui::TableRow>{{Text{"Q"}}}});
     CHECK_EQ(dynamic.columnCount(), 1);
     CHECK_EQ(dynamic.delegate().columnCount(), 1);
 
     jwezel::ui::Table scanned{
       w1,
       Rectangle{0, 0, 20, 5},
-      jwezel::ui::ownedTableSource<i2>(std::vector<jwezel::ui::TableRow>{
+      jwezel::ui::TableSource<i2>{std::vector<jwezel::ui::TableRow>{
         {Text{"A"}}, {Text{"B"}}, {Text{"C"}, Text{"D"}}
-      })
+      }}
     };
     scanned.preferredScanLimit(2);
     CHECK_EQ(scanned.columnCount(), 1);
@@ -375,7 +375,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 4},
-      jwezel::ui::ownedTableSource<i2>(std::move(rows)),
+      jwezel::ui::TableSource<i2>{std::move(rows)},
       jwezel::ui::TableRow{Text{"N"}}
     };
     table.current(5);
@@ -397,7 +397,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 20, 3},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       jwezel::ui::TableRow{Text{"N"}}
     };
     CHECK(table.hasScrollBar());
@@ -455,7 +455,7 @@ TEST_CASE("Table") {
     jwezel::ui::Table table{
       w1,
       Rectangle{0, 0, 12, 3},
-      jwezel::ui::tableSource<i2>(rows),
+      jwezel::ui::TableSource<i2>{rows},
       delegate,
       jwezel::ui::TableRow{},
       std::vector<jwezel::Dim>{3, 1},
