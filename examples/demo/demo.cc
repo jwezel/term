@@ -665,8 +665,7 @@ struct DataPage {
 };
 
 struct LayoutPage {
-  LayoutPage(SurfaceHost &host, Log log):
-  log_{std::move(log)},
+  LayoutPage(SurfaceHost &host):
   heavy_{host, Rectangle{1, 0, 20, 4}, InheritBackground, BorderStyle{2, 0, false}, Text{"Heavy"}},
   dashed_{host, Rectangle{22, 0, 41, 4}, InheritBackground, BorderStyle{1, 1, false}, Text{"Dashed"}},
   rounded_{host, Rectangle{43, 0, 62, 4}, InheritBackground, BorderStyle{1, 0, true}, Text{"Rounded"}},
@@ -776,7 +775,6 @@ struct LayoutPage {
     alignRow_.add(alignLast_);
   }
 
-  Log log_;
   Frame heavy_;
   Frame dashed_;
   Frame rounded_;
@@ -866,6 +864,11 @@ struct MenusPage {
   MenuBar menuBar_;
 };
 
+/// A modal window with one tab per widget category
+///
+/// The page pointers are weak references into `tabs_`'s page storage. They are only used while `tabs_` is alive and
+/// the page widgets are declared after `tabs_`, so they are destroyed before it. `done` must not destroy the window
+/// synchronously; callers post the reset, as the demo does.
 struct ShowcaseWindow {
   static constexpr Dim width{66};
   static constexpr Dim height{24};
@@ -904,7 +907,7 @@ struct ShowcaseWindow {
   input_{*inputPage_, log},
   choices_{*choicesPage_, log},
   data_{*dataPage_, log},
-  layout_{*layoutPage_, log},
+  layout_{*layoutPage_},
   menus_{*menusPage_, std::move(log)},
   footer_{
     window_, RectangleDefault,
@@ -1199,7 +1202,7 @@ struct Demo {
   Label hint_;
   std::deque<std::string> lines_;
   bool colored_{true};
-  std::optional<ShowcaseWindow> showcase_; // last: destroyed first
+  std::optional<ShowcaseWindow> showcase_;
   std::optional<Notice> notice_;
 };
 
