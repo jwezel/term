@@ -10,6 +10,10 @@
 
 namespace jwezel::ui {
 
+/// Processors used when reading JSON style sheets: missing fields use defaults, unknown fields are rejected, and
+/// enums must use their declared names.
+using StyleJsonProcessors = rfl::Processors<rfl::DefaultIfMissing, rfl::NoExtraFields, rfl::EnumNamesOnly>;
+
 /// Parse a JSON style sheet
 ///
 /// Missing fields use their defaults, unknown fields are rejected, and enums must use their declared names.

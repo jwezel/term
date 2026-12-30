@@ -9,25 +9,19 @@ namespace jwezel::ui {
 
 namespace {
 
-auto prepareStyleData(StyleData input) -> StyleData {
-  auto result{defaultStyleData()};
-  result.ui = std::move(input.ui);
+auto prepareStyleData(StyleData input) -> std::pair<StyleData, ColorRoleMap> {
+  auto data{defaultStyleData()};
+  auto roleMap{defaultColorRoleMap()};
+  data.ui = std::move(input.ui);
   for (auto &[role, color]: input.colors) {
-    result.colors.insert_or_assign(role, std::move(color));
-  }
-  return result;
-}
-
-auto colorRoleMapFromData(const std::map<std::string, ColorData> &data) -> ColorRoleMap {
-  ColorRoleMap result;
-  for (const auto &[role, color]: data) {
     try {
-      result.emplace(role, attributesFromColorData(color));
+      roleMap.insert_or_assign(role, attributesFromColorData(color));
     } catch (const std::invalid_argument &error) {
       throw std::invalid_argument("color role '" + role + "': " + error.what());
     }
+    data.colors.insert_or_assign(role, std::move(color));
   }
-  return result;
+  return {std::move(data), std::move(roleMap)};
 }
 
 } // namespace
@@ -41,9 +35,16 @@ struct StyleSheet::Impl {
   UiStyle ui;
   ColorStyle colors;
 
-  explicit Impl(StyleData input):
-  data{prepareStyleData(std::move(input))},
-  roleMap{colorRoleMapFromData(data.colors)},
+  Impl(): Impl{defaultStyleData(), defaultColorRoleMap()} {}
+
+  explicit Impl(std::pair<StyleData, ColorRoleMap> prepared):
+    Impl{std::move(prepared.first), std::move(prepared.second)} {}
+
+  explicit Impl(StyleData input): Impl{prepareStyleData(std::move(input))} {}
+
+  Impl(StyleData preparedData, ColorRoleMap preparedRoles):
+  data{std::move(preparedData)},
+  roleMap{std::move(preparedRoles)},
   boxDecoration{},
   titleLineDecoration{},
   noDecoration{},
@@ -79,7 +80,7 @@ struct StyleSheet::Impl {
   }
 };
 
-StyleSheet::StyleSheet(): StyleSheet{defaultStyleData()} {}
+StyleSheet::StyleSheet(): impl_{std::make_unique<Impl>()} {}
 
 StyleSheet::StyleSheet(StyleData data): impl_{std::make_unique<Impl>(std::move(data))} {}
 

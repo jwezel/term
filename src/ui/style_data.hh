@@ -18,18 +18,24 @@ namespace jwezel::ui {
 struct BracketsData {
   std::string left;  ///< Glyphs displayed before the widget's content.
   std::string right; ///< Glyphs displayed after the widget's content.
+
+  [[nodiscard]] auto operator==(const BracketsData &) const -> bool = default;
 };
 
 /// Serialized form of scrollbar glyphs
 struct ScrollBarGlyphsData {
   std::string track; ///< Glyph drawn on the track.
   std::string thumb; ///< Glyph drawn on the thumb.
+
+  [[nodiscard]] auto operator==(const ScrollBarGlyphsData &) const -> bool = default;
 };
 
 /// Serialized form of toggle-button glyphs
 struct ToggleGlyphsData {
   std::string unchecked{"[ ]"}; ///< Glyph when unchecked.
   std::string checked{"[✓]"};   ///< Glyph when checked.
+
+  [[nodiscard]] auto operator==(const ToggleGlyphsData &) const -> bool = default;
 };
 
 /// Serialized form of tree-table outline glyphs
@@ -41,6 +47,8 @@ struct TreeGlyphsData {
   std::string expanded{"▾ "};  ///< Marker for an expanded branch.
   std::string collapsed{"▸ "}; ///< Marker for a collapsed branch.
   std::string leaf{"  "};      ///< Marker slot for a leaf.
+
+  [[nodiscard]] auto operator==(const TreeGlyphsData &) const -> bool = default;
 };
 
 /// Serialized form of border line style
@@ -48,6 +56,8 @@ struct BorderStyleData {
   int strength{1};       ///< 1 for a light line, 2 for a heavy one.
   int dash{0};           ///< 0 for a solid line, 1 or 2 for dashed.
   bool rounded{false};   ///< Rounded corners (only for light lines).
+
+  [[nodiscard]] auto operator==(const BorderStyleData &) const -> bool = default;
 };
 
 /// Serialized form of a box decoration
@@ -56,6 +66,8 @@ struct BoxDecorationData {
   BorderStyleData inactive{1, 1, false}; ///< Border style of the inactive state.
   Alignment titleAlignment{Alignment::left}; ///< Where the title is in the top line.
   int titlePadding{0}; ///< Spaces on each side of the title.
+
+  [[nodiscard]] auto operator==(const BoxDecorationData &) const -> bool = default;
 };
 
 /// Kind of a built-in window decoration
@@ -70,6 +82,8 @@ enum class DecorationKind: u1 {
 struct DecorationData {
   DecorationKind kind{DecorationKind::defaultStyle}; ///< Which built-in decoration to use.
   std::optional<BoxDecorationData> box; ///< Box decoration settings when `kind` is `box`.
+
+  [[nodiscard]] auto operator==(const DecorationData &) const -> bool = default;
 };
 
 /// Serialized form of the UI style
@@ -100,6 +114,8 @@ struct UiStyleData {
   ToggleGlyphsData radioButton{"( )", "(•)"}; ///< Radio-button glyphs.
   TreeGlyphsData tree{}; ///< Tree-table hierarchy outline glyphs.
   DecorationData decoration{}; ///< Window decoration configuration.
+
+  [[nodiscard]] auto operator==(const UiStyleData &) const -> bool = default;
 };
 
 /// Serialized form of character attributes
@@ -108,12 +124,16 @@ struct ColorData {
   std::string bg{"none"};         ///< Background color: `none`, `transparent`, or `#rrggbb`.
   std::vector<std::string> attr;  ///< Attribute names: `bold`, `underline`, `reverse`, `blink`.
   std::string mix{"default"};     ///< Combining mode: `default`, `merge`, `mix`, `replace`, `ignore`.
+
+  [[nodiscard]] auto operator==(const ColorData &) const -> bool = default;
 };
 
 /// Serialized form of a complete style sheet
 struct StyleData {
   UiStyleData ui; ///< Glyph and decoration style.
   std::map<std::string, ColorData> colors; ///< Color roles by name.
+
+  [[nodiscard]] auto operator==(const StyleData &) const -> bool = default;
 };
 
 /// Convert an RGB color to its JSON string representation

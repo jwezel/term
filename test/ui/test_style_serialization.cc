@@ -105,6 +105,8 @@ TEST_CASE("Style serialization") {
     const auto blank{styleSheetFromJson("{}")};
     REQUIRE(blank.has_value());
     CHECK_EQ(styleSheetToJson(*blank), styleSheetToJson(StyleSheet{}));
+    CHECK_EQ(blank->data(), defaultStyleData());
+    CHECK_EQ(uiStyleToData(defaultUiStyle()), UiStyleData{});
   }
 
   SUBCASE("Constexpr styles and color roles serialize and load") {
@@ -115,9 +117,7 @@ TEST_CASE("Style serialization") {
     CHECK_EQ(data.colors.at("frame").bg, "#ff0000");
     CHECK_EQ(data.colors.at("transparent").fg, "transparent");
     const auto json{rfl::json::write(data)};
-    const auto direct{
-      rfl::json::read<StyleData, rfl::DefaultIfMissing, rfl::NoExtraFields, rfl::EnumNamesOnly>(json)
-    };
+    const auto direct{rfl::json::read<StyleData, jwezel::ui::StyleJsonProcessors>(json)};
     REQUIRE(direct.has_value());
     CHECK_EQ(direct->ui.tree.branch, defaultUiStyle().tree.branch);
     const auto sheet{styleSheetFromJson(json)};

@@ -34,74 +34,71 @@ auto byteChannel(f4 channel) -> int {
   return std::clamp(static_cast<int>(HighColor * channel), 0, HighColor);
 }
 
+struct AttributeEntry {
+  std::string_view name;
+  Attributes bit;
+};
+
+constexpr std::array<AttributeEntry, 4> attributeTable{{
+  {"bold", bold},
+  {"underline", underline},
+  {"reverse", reverse},
+  {"blink", blink},
+}};
+
+struct MixModeEntry {
+  std::string_view name;
+  AttributeMode mode;
+};
+
+constexpr std::array<MixModeEntry, 5> mixModeTable{{
+  {"default", AttributeMode::default_},
+  {"merge", AttributeMode::merge},
+  {"mix", AttributeMode::mix},
+  {"replace", AttributeMode::replace},
+  {"ignore", AttributeMode::ignore},
+}};
+
 auto attributeName(std::string_view name) -> Attributes {
-  if (name == "bold") {
-    return bold;
-  }
-  if (name == "underline") {
-    return underline;
-  }
-  if (name == "reverse") {
-    return reverse;
-  }
-  if (name == "blink") {
-    return blink;
+  for (const auto &entry: attributeTable) {
+    if (entry.name == name) {
+      return entry.bit;
+    }
   }
   throw std::invalid_argument(std::format("unknown attribute '{}'", name));
 }
 
 auto attributeNames(Attributes attributes) -> std::vector<std::string> {
-  const auto known{static_cast<Attributes>(bold | underline | reverse | blink)};
+  auto known{Attributes{}};
+  for (const auto &entry: attributeTable) {
+    known = static_cast<Attributes>(known | entry.bit);
+  }
   if ((attributes & ~known) != 0) {
     throw std::invalid_argument(std::format("unknown character attributes bitmask {}", attributes));
   }
   std::vector<std::string> names;
-  if (attributes & bold) {
-    names.emplace_back("bold");
-  }
-  if (attributes & underline) {
-    names.emplace_back("underline");
-  }
-  if (attributes & reverse) {
-    names.emplace_back("reverse");
-  }
-  if (attributes & blink) {
-    names.emplace_back("blink");
+  for (const auto &entry: attributeTable) {
+    if ((attributes & entry.bit) != 0) {
+      names.emplace_back(entry.name);
+    }
   }
   return names;
 }
 
 auto mixModeName(AttributeMode mode) -> std::string_view {
-  switch (mode) {
-    case AttributeMode::default_:
-    return "default";
-    case AttributeMode::merge:
-    return "merge";
-    case AttributeMode::mix:
-    return "mix";
-    case AttributeMode::replace:
-    return "replace";
-    case AttributeMode::ignore:
-    return "ignore";
+  for (const auto &entry: mixModeTable) {
+    if (entry.mode == mode) {
+      return entry.name;
+    }
   }
   throw std::invalid_argument("unknown attribute mix mode");
 }
 
 auto mixModeFromName(std::string_view name) -> AttributeMode {
-  if (name == "default") {
-    return AttributeMode::default_;
-  }
-  if (name == "merge") {
-    return AttributeMode::merge;
-  }
-  if (name == "mix") {
-    return AttributeMode::mix;
-  }
-  if (name == "replace") {
-    return AttributeMode::replace;
-  }
-  if (name == "ignore") {
-    return AttributeMode::ignore;
+  for (const auto &entry: mixModeTable) {
+    if (entry.name == name) {
+      return entry.mode;
+    }
   }
   throw std::invalid_argument(std::format("unknown attribute mix mode '{}'", name));
 }
@@ -347,7 +344,8 @@ auto styleData(const UiStyle &style, const ColorRoleMap &colors) -> StyleData {
 }
 
 auto defaultStyleData() -> StyleData {
-  return styleData(UiStyle{}, defaultColorRoleMap());
+  static const StyleData defaults{styleData(defaultUiStyle(), defaultColorRoleMap())};
+  return defaults;
 }
 
 } // namespace jwezel::ui
