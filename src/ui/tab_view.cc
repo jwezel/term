@@ -3,7 +3,6 @@
 #include "root.hh"
 
 #include <algorithm>
-#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -13,6 +12,14 @@
 namespace jwezel::ui {
 
 namespace {
+
+auto contentSize(const Rectangle &area) -> Vector {
+  return Vector{std::max<Dim>(0, area.width()), std::max<Dim>(0, area.height())};
+}
+
+auto tabPageArea(const Rectangle &bounds) -> Rectangle {
+  return Rectangle{bounds.x1(), toDim(bounds.y1() + 1), bounds.x2(), bounds.y2()};
+}
 
 auto makeButtonEvent(const MouseButtonEvent &source, const Vector &position) -> Event {
   return Event{
@@ -70,7 +77,6 @@ Widget(area, background, host)
             if (auto *tabRoot{root()}; tabRoot) {
               tabRoot->focus(this);
             }
-            render();
             return true;
           }
         }
@@ -94,7 +100,6 @@ Widget(area, background, host)
           if (tabAt(mouse.position()) == index) {
             activate(index, event);
           }
-          render();
           return true;
         }
         if (pageGrab_ and liveWidget(pageGrab_)) {
@@ -141,18 +146,15 @@ TabView::~TabView() {
 
 auto TabView::add(const Text &title) -> ViewPort & {
   const auto index{pageCount()};
-  const auto outer{bounds()};
-  const auto pageOrigin{Vector{outer.x1(), toDim(outer.y1() + 1)}};
-  const auto pageSize{
-    Vector{std::max<Dim>(0, outer.width()), std::max<Dim>(0, toDim(outer.height() - 1))}
-  };
-  const auto pageArea{Rectangle{Vector{0, 0}, pageSize}};
+  const auto pageArea{tabPageArea(bounds())};
+  const auto pageOrigin{pageArea.position()};
+  const auto pageSize{contentSize(pageArea)};
   auto &page{pages_.emplace_back(
     &stagingSurface_,
-    pageArea,
+    Rectangle{Vector{0, 0}, pageSize},
     background(),
     title,
-    [this](ViewPort &viewport, const std::vector<Rectangle> &) {pageUpdated(viewport);},
+    [this, index](ViewPort &, const std::vector<Rectangle> &) {pageUpdated(index);},
     &surfaceHost(),
     pageOrigin
   )};
@@ -172,32 +174,41 @@ auto TabView::selected() const -> Dim {
   return selected_;
 }
 
-auto TabView::viewPort(Dim index) -> ViewPort & {
+auto TabView::page(Dim index) -> Page & {
   if (index < 0 or index >= pageCount()) {
     throw std::out_of_range("Tab index is out of range");
   }
-  return pages_[static_cast<std::size_t>(index)].viewport;
+  return pages_[static_cast<std::size_t>(index)];
+}
+
+auto TabView::page(Dim index) const -> const Page & {
+  if (index < 0 or index >= pageCount()) {
+    throw std::out_of_range("Tab index is out of range");
+  }
+  return pages_[static_cast<std::size_t>(index)];
+}
+
+auto TabView::viewPort(Dim index) -> ViewPort & {
+  return page(index).viewport;
 }
 
 auto TabView::selectedViewPort() -> ViewPort & {
-  return pages_.at(static_cast<std::size_t>(selected_)).viewport;
+  return page(selected_).viewport;
 }
 
 auto TabView::selectedViewPort() const -> const ViewPort & {
-  return pages_.at(static_cast<std::size_t>(selected_)).viewport;
+  return page(selected_).viewport;
 }
 
 void TabView::select(Dim index) {
-  if (index < 0 or index >= pageCount()) {
-    throw std::out_of_range("Tab index is out of range");
-  }
+  (void)page(index);
   if (index == selected_) {
     exposePage(selectedViewPort());
     return;
   }
   auto *tabRoot{root()};
   auto *focused{tabRoot? tabRoot->focus(): nullptr};
-  const auto fromPage{focused and isPageHost(focused->surfaceHost())};
+  const auto fromPage{focused and contains(focused)};
   if (fromPage) {
     tabRoot->focus(nullptr);
   }
@@ -216,18 +227,19 @@ auto TabView::contentArea() -> Rectangle {
   if (pages_.empty()) {
     return area;
   }
-  return Rectangle{area.x1(), toDim(area.y1() + 1), area.x2(), area.y2()};
+  return tabPageArea(area);
 }
 
 auto TabView::tabArea(Dim index) -> Rectangle {
   if (index < 0 or index >= pageCount()) {
     return Rectangle{};
   }
+  const auto [left, right]{tabBracketWidths()};
   auto x{bounds().x1()};
   for (Dim i{0}; i < index; ++i) {
-    x = toDim(x + tabWidth(i) + 1);
+    x = toDim(x + tabWidth(i, left, right) + 1);
   }
-  const auto width{tabWidth(index)};
+  const auto width{tabWidth(index, left, right)};
   return Rectangle{x, bounds().y1(), toDim(x + width), toDim(bounds().y1() + 1)};
 }
 
@@ -240,16 +252,16 @@ void TabView::render() {
   const auto [leftWidth, rightWidth]{tabBracketWidths()};
   auto x{Dim{0}};
   for (Dim index{0}; index < pageCount(); ++index) {
+    if (x >= size.x()) {
+      break;
+    }
     const auto state{tabState(index)};
     const auto &brackets{uiStyle().tab[static_cast<std::size_t>(state)]};
     const auto &role{tabRoles[static_cast<std::size_t>(state)]};
     const Text left{brackets.left};
     const Text right{brackets.right};
-    const auto &title{pages_[static_cast<std::size_t>(index)].title};
-    const auto width{tabWidth(index)};
-    if (x >= size.x()) {
-      break;
-    }
+    const auto &title{page(index).title};
+    const auto width{tabWidth(index, leftWidth, rightWidth)};
     auto tab{Text{Space, Vector{width, 1}}};
     tab.setAttr(colors()[role], RectangleMax, AttributeMode::replace);
     overlay(tab, left, Vector{0, 0});
@@ -260,11 +272,9 @@ void TabView::render() {
   }
   if (not pages_.empty()) {
     const auto content{contentArea()};
-    const auto contentSize{
-      Vector{std::max<Dim>(0, content.width()), std::max<Dim>(0, content.height())}
-    };
-    if (contentSize.x() > 0 and contentSize.y() > 0) {
-      const auto crop{selectedViewPort().crop(Rectangle{Vector{0, 0}, contentSize})};
+    const auto contentAreaSize{contentSize(content)};
+    if (contentAreaSize.x() > 0 and contentAreaSize.y() > 0) {
+      const auto crop{selectedViewPort().crop(Rectangle{Vector{0, 0}, contentAreaSize})};
       const auto row{toDim(content.y1() - bounds().y1())};
       visible.patch(crop, Vector{0, row}, AttributeMode::replace, AttributeMode::replace);
     }
@@ -273,12 +283,13 @@ void TabView::render() {
 }
 
 auto TabView::preferredSize() -> Vector {
+  const auto [leftWidth, rightWidth]{tabBracketWidths()};
   auto width{Dim{0}};
   for (Dim index{0}; index < pageCount(); ++index) {
     if (index > 0) {
       width = toDim(width + 1);
     }
-    width = toDim(width + tabWidth(index));
+    width = toDim(width + tabWidth(index, leftWidth, rightWidth));
   }
   if (pages_.empty()) {
     return Vector{width, 0};
@@ -310,9 +321,8 @@ auto TabView::preferredSize() -> Vector {
 void TabView::move(const Rectangle &area) {
   Widget::move(area);
   const auto content{contentArea()};
-  const auto pageSize{
-    Vector{std::max<Dim>(0, content.width()), std::max<Dim>(0, content.height())}
-  };
+  const auto pageSize{contentSize(content)};
+  const PageUpdateGuard guard{suppressPageUpdates_};
   for (auto &page: pages_) {
     page.viewport.displayOrigin(content.position());
     page.viewport.move(Rectangle{Vector{0, 0}, pageSize});
@@ -333,6 +343,7 @@ auto TabView::shows(const Vector &position, const Surface::Element *owner) const
 }
 
 void TabView::restyle() {
+  const PageUpdateGuard guard{suppressPageUpdates_};
   for (auto &page: pages_) {
     for (auto *element: page.viewport.content().zorder()) {
       if (auto *widget{dynamic_cast<Widget *>(element)}; widget) {
@@ -372,14 +383,9 @@ auto TabView::active(const Widget *widget) const -> bool {
   return not pages_.empty() and selected_ >= 0 and selected_ < pageCount() and selectedViewPort().contains(widget);
 }
 
-void TabView::pageUpdated(ViewPort &viewport) {
-  for (Dim index{0}; index < pageCount(); ++index) {
-    if (&pages_[static_cast<std::size_t>(index)].viewport == &viewport) {
-      if (index == selected_) {
-        render();
-      }
-      return;
-    }
+void TabView::pageUpdated(Dim index) {
+  if (not suppressPageUpdates_ and index == selected_) {
+    render();
   }
 }
 
@@ -401,7 +407,7 @@ void TabView::activate(Dim index, const Event &event) {
     UiEvent::causeOf(event),
     static_cast<ListIndex>(index),
     static_cast<ListIndex>(previous),
-    pages_[static_cast<std::size_t>(index)].title
+    page(index).title
   });
 }
 
@@ -422,17 +428,22 @@ auto TabView::tabBracketWidths() -> std::pair<Dim, Dim> {
   return {left, right};
 }
 
-auto TabView::tabWidth(Dim index) -> Dim {
-  const auto [left, right]{tabBracketWidths()};
-  return toDim(left + pages_[static_cast<std::size_t>(index)].title.width() + right);
+auto TabView::tabWidth(Dim index, Dim left, Dim right) -> Dim {
+  return toDim(left + page(index).title.width() + right);
 }
 
 auto TabView::tabAt(const Vector &position) -> Dim {
-  const Rectangle point{position, position + Vector{1, 1}};
+  if (position.y() != bounds().y1()) {
+    return -1;
+  }
+  const auto [left, right]{tabBracketWidths()};
+  auto x{bounds().x1()};
   for (Dim index{0}; index < pageCount(); ++index) {
-    if (bool{tabArea(index) & point}) {
+    const auto width{tabWidth(index, left, right)};
+    if (position.x() >= x and position.x() < toDim(x + width)) {
       return index;
     }
+    x = toDim(x + width + 1);
   }
   return -1;
 }
@@ -453,24 +464,8 @@ auto TabView::pageTarget(const Vector &rootContentPosition) -> Widget * {
 }
 
 auto TabView::liveWidget(Widget *widget) -> bool {
-  if (not widget or pages_.empty() or selected_ < 0) {
-    return false;
-  }
-  for (auto *element: selectedViewPort().content().zorder()) {
-    if (auto *candidate{dynamic_cast<Widget *>(element)}; candidate == widget) {
-      return true;
-    }
-  }
-  return false;
-}
-
-auto TabView::isPageHost(SurfaceHost &host) -> bool {
-  for (auto &page: pages_) {
-    if (&page.viewport == &host) {
-      return true;
-    }
-  }
-  return false;
+  return not pages_.empty() and selected_ >= 0 and selected_ < pageCount() and
+    selectedViewPort().contains(widget);
 }
 
 } // namespace jwezel::ui

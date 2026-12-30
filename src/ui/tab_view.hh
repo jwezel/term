@@ -27,6 +27,7 @@ namespace jwezel::ui {
 /// changes emit SelectEvent; programmatic select() is silent. Switching pages exposes the target page's widgets;
 /// widgets on the initially selected page are current from the start and are not exposed automatically, so call
 /// `select(selected())` (which also exposes the current page) or `Widget::expose()` when they need the event.
+/// When a page widget has focus, switching pages returns focus to the tab bar.
 struct TabView: Widget, FocusScope {
   TabView(SurfaceHost &host, const Rectangle &area, const Char &background = InheritBackground);
   explicit TabView(SurfaceHost &host, const Char &background = InheritBackground);
@@ -42,19 +43,29 @@ struct TabView: Widget, FocusScope {
   /// @return     The page view port; construct page layouts and widgets with it as SurfaceHost
   auto add(const Text &title) -> ViewPort &;
 
+  /// Number of pages in the tab view
   [[nodiscard]] auto pageCount() const -> Dim;
+
+  /// Index of the selected page, or -1 before any page is added
   [[nodiscard]] auto selected() const -> Dim;
+
+  /// Get a page ViewPort by index
+  /// @param[in]  index  The tab index
+  /// @return     The page view port
+  /// @throws     std::out_of_range if there is no such tab
   [[nodiscard]] auto viewPort(Dim index) -> ViewPort &;
 
   /// Select a tab without emitting an event and expose its widgets
   ///
   /// Selecting the already selected tab again exposes the current page's widgets without changing the selection.
+  /// If a page widget had focus, switching pages returns focus to the tab bar.
   ///
   /// @param[in]  index  The tab index
   /// @throws     std::out_of_range if there is no such tab
   void select(Dim index);
 
-  /// Get the area below the tab strip in TabView-host content coordinates
+  /// Get the area below the tab strip in TabView-host content coordinates; before any page is added, this is the
+  /// full bounds
   [[nodiscard]] auto contentArea() -> Rectangle;
 
   /// Get the rendered area of a tab header in TabView-host content coordinates
@@ -67,7 +78,9 @@ struct TabView: Widget, FocusScope {
   /// extent (including explicit widget bounds, so fit and aligned layouts leave room for the page)
   [[nodiscard]] auto preferredSize() -> Vector override;
   void move(const Rectangle &area) override;
+  /// Whether the position shows on the selected page through the owner widget
   [[nodiscard]] auto shows(const Vector &position, const Surface::Element *owner) const -> bool override;
+  /// Propagate restyling to every page widget and repaint the tab view
   void restyle() override;
 
   // FocusScope: the selected page's local widget order
@@ -116,18 +129,30 @@ struct TabView: Widget, FocusScope {
     ViewPort viewport;
   };
 
-  void pageUpdated(ViewPort &viewport);
+  void pageUpdated(Dim index);
   void exposePage(ViewPort &viewport);
   void activate(Dim index, const Event &event);
   [[nodiscard]] auto tabState(Dim index) -> WidgetState;
   [[nodiscard]] auto tabBracketWidths() -> std::pair<Dim, Dim>;
-  [[nodiscard]] auto tabWidth(Dim index) -> Dim;
+  [[nodiscard]] auto tabWidth(Dim index, Dim left, Dim right) -> Dim;
   [[nodiscard]] auto tabAt(const Vector &position) -> Dim;
   [[nodiscard]] auto pageTarget(const Vector &rootContentPosition) -> Widget *;
   [[nodiscard]] auto liveWidget(Widget *widget) -> bool;
-  [[nodiscard]] auto isPageHost(SurfaceHost &host) -> bool;
+  [[nodiscard]] auto page(Dim index) -> Page &;
+  [[nodiscard]] auto page(Dim index) const -> const Page &;
   [[nodiscard]] auto selectedViewPort() -> ViewPort &;
   [[nodiscard]] auto selectedViewPort() const -> const ViewPort &;
+
+  struct PageUpdateGuard {
+    explicit PageUpdateGuard(bool &suppressed): suppressed_{suppressed}, previous_{suppressed} {
+      suppressed_ = true;
+    }
+    ~PageUpdateGuard() {
+      suppressed_ = previous_;
+    }
+    bool &suppressed_;
+    bool previous_;
+  };
 
   StagingDevice stagingDevice_;
   jwezel::Surface stagingSurface_{&stagingDevice_};
@@ -135,7 +160,8 @@ struct TabView: Widget, FocusScope {
   std::deque<Page> pages_;
   Dim selected_{-1};
   Dim armedTab_{-1};
-  Widget *pageGrab_{};
+  Widget *pageGrab_{}; // weak reference to a widget on the selected page
+  bool suppressPageUpdates_{false};
 };
 
 } // namespace jwezel::ui
