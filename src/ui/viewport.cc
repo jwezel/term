@@ -28,16 +28,15 @@ struct LocalStop {
 
 auto localStops(const std::vector<Widget *> &order) -> std::vector<LocalStop> {
   std::vector<LocalStop> stops;
-  std::vector<const FocusGroup *> seenGroups;
+  stops.reserve(order.size());
   for (auto *widget: order) {
     if (not isFocusable(widget)) {
       continue;
     }
     if (auto *group{widget->focusGroup()}; group) {
-      if (std::ranges::find(seenGroups, group) != seenGroups.end()) {
+      if (std::ranges::any_of(stops, [group](const LocalStop &stop) {return stop.group == group;})) {
         continue;
       }
-      seenGroups.push_back(group);
       Widget *first{};
       Widget *last{};
       for (auto *member: group->members()) {
@@ -59,15 +58,25 @@ auto localStops(const std::vector<Widget *> &order) -> std::vector<LocalStop> {
 }
 
 auto stopOf(const std::vector<LocalStop> &stops, const Widget *widget) -> std::optional<std::size_t> {
+  const auto *group{widget->focusGroup()};
   for (std::size_t index = 0; index < stops.size(); ++index) {
     if (stops[index].forward == widget or stops[index].backward == widget) {
       return index;
     }
-    if (stops[index].group and stops[index].group == widget->focusGroup()) {
+    if (group and stops[index].group == group) {
       return index;
     }
   }
   return std::nullopt;
+}
+
+auto placeManaged(Widget &widget, const Rectangle &area) -> void {
+  if (not widget.layoutManaged() or widget.layoutParent() != nullptr) {
+    return;
+  }
+  if (area.width() > 0 and area.height() > 0) {
+    widget.move(area);
+  }
 }
 
 } // namespace
@@ -131,12 +140,7 @@ void ViewPort::ensure(const Rectangle &) {
 
 void ViewPort::widgetAttached(Widget &widget) {
   focusOrder_.push_back(&widget);
-  if (widget.layoutManaged() and widget.layoutParent() == nullptr) {
-    const auto area_{contentArea()};
-    if (area_.width() > 0 and area_.height() > 0) {
-      widget.move(area_);
-    }
-  }
+  placeManaged(widget, contentArea());
   if (displayHost_ != nullptr) {
     displayHost_->root()->forget(widget);
   }
@@ -203,40 +207,49 @@ void ViewPort::update(const jwezel::Updates &updates) {
   }
   Vector needed{buffer_.size()};
   for (const auto &item: updates) {
-    if (item.position.x() < 0 or item.position.y() < 0) {
+    const auto size{item.text.size()};
+    if (item.position.x() < 0 or item.position.y() < 0 or size.x() <= 0 or size.y() <= 0) {
       continue;
     }
-    needed.x() = std::max(needed.x(), toDim(item.position.x() + item.text.size().x()));
-    needed.y() = std::max(needed.y(), toDim(item.position.y() + item.text.size().y()));
+    needed.x() = std::max(needed.x(), toDim(item.position.x() + size.x()));
+    needed.y() = std::max(needed.y(), toDim(item.position.y() + size.y()));
   }
   if (needed != buffer_.size()) {
     buffer_.resize(needed, background());
   }
   std::vector<Rectangle> areas;
-  areas.reserve(updates.size());
+  if (updateHandler_) {
+    areas.reserve(updates.size());
+  }
   for (const auto &item: updates) {
-    if (item.position.x() < 0 or item.position.y() < 0 or
-        item.text.size().x() <= 0 or item.text.size().y() <= 0) {
+    const auto size{item.text.size()};
+    if (item.position.x() < 0 or item.position.y() < 0 or size.x() <= 0 or size.y() <= 0) {
       continue;
     }
     buffer_.patch(item.text, item.position, AttributeMode::replace, AttributeMode::replace);
-    areas.emplace_back(item.position, item.position + item.text.size());
+    if (updateHandler_) {
+      areas.emplace_back(item.position, item.position + size);
+    }
   }
-  if (not areas.empty() and updateHandler_) {
+  if (not areas.empty()) {
     updateHandler_(*this, areas);
   }
 }
 
 auto ViewPort::text(const Rectangle &area_) const -> Text {
-  return crop(area_ == RectangleMax? Rectangle{Vector{0, 0}, area().size()}: area_);
+  return crop(area_ == RectangleMax? contentArea(): area_);
 }
 
 auto ViewPort::crop(const Rectangle &area_) const -> Text {
   if (area_.width() <= 0 or area_.height() <= 0) {
     return Text{};
   }
+  const auto part{area_ & Rectangle{Vector{0, 0}, buffer_.size()}};
+  if (part and *part == area_) {
+    return buffer_[*part];
+  }
   Text result{background(), area_.size()};
-  if (const auto part{area_ & Rectangle{Vector{0, 0}, buffer_.size()}}; part) {
+  if (part) {
     result.patch(
       buffer_[*part],
       part->position() - area_.position(),
@@ -264,10 +277,10 @@ void ViewPort::layout() {
     if (not widget or widget->layoutParent() != nullptr) {
       continue;
     }
-    if (not widget->layoutManaged()) {
+    if (widget->layoutManaged()) {
+      placeManaged(*widget, area_);
+    } else {
       widget->move(widget->bounds());
-    } else if (area_.width() > 0 and area_.height() > 0) {
-      widget->move(area_);
     }
   }
   const auto listeners{geometryListeners_};

@@ -34,7 +34,9 @@ struct ViewPort: jwezel::ElementDevice, SurfaceHost, FocusScope {
   /// @param      area           Display area on the staging surface (local size is the visible content size)
   /// @param      background     Background cell
   /// @param      updateHandler  Called after the buffer changed, with content-coordinate changed areas
-  /// @param      displayHost    SurfaceHost used for root lookup and display coordinate mapping
+  /// @param      displayHost    SurfaceHost used for root lookup and display coordinate mapping; weak reference,
+  ///                            must outlive the view port or be null. A null host uses identity display mapping
+  ///                            without clipping and makes root() throw.
   /// @param      displayOrigin  Host-content position of this view port's content origin
   ViewPort(
     jwezel::Surface *hostSurface,
@@ -53,6 +55,9 @@ struct ViewPort: jwezel::ElementDevice, SurfaceHost, FocusScope {
   auto operator=(ViewPort &&) -> ViewPort & = delete;
 
   // SurfaceHost
+  /// Get the root of the display host
+  /// @return root of the display host
+  /// @throws std::logic_error if the view port has no display host
   [[nodiscard]] auto root() -> Root * override;
   [[nodiscard]] auto surface() -> jwezel::Surface & override;
   [[nodiscard]] auto surfaceOrigin() const -> Vector override;
@@ -75,21 +80,30 @@ struct ViewPort: jwezel::ElementDevice, SurfaceHost, FocusScope {
   /// Apply content-surface updates to the buffer and notify the update handler
   void update(const jwezel::Updates &updates) override;
 
-  /// Get a background-padded crop of the content buffer
+  /// Get a background-padded crop of the whole content area
+  /// @param area crop area; RectangleMax selects the visible content area
+  /// @return background-padded text for the selected area
   [[nodiscard]] auto text(const Rectangle &area = RectangleMax) const -> Text override;
 
   /// Get a background-padded crop of the content buffer
+  /// @param area crop area in content coordinates
+  /// @return background-padded text, clipping parts outside the buffer
   [[nodiscard]] auto crop(const Rectangle &area) const -> Text;
 
+  /// Get the content-coordinate buffer
   [[nodiscard]] auto buffer() const -> const Text & {return buffer_;}
 
+  /// Get the size of the content-coordinate buffer
   [[nodiscard]] auto bufferSize() const -> Vector {return buffer_.size();}
 
   /// Set the display-host content position of the content origin
   void displayOrigin(const Vector &origin);
 
+  /// Get the display-host content position of the content origin
   [[nodiscard]] auto displayOrigin() const -> Vector {return displayOrigin_;}
 
+  /// Handle a move of the view port's display area
+  /// @return true, because the view port reclips and relays its contents
   auto moveEvent(const Rectangle &area) -> bool override;
 
   private:
@@ -97,7 +111,7 @@ struct ViewPort: jwezel::ElementDevice, SurfaceHost, FocusScope {
 
   Text buffer_;
   UpdateHandler updateHandler_;
-  SurfaceHost *displayHost_;
+  SurfaceHost *displayHost_; // weak reference, must outlive the view port
   Vector displayOrigin_;
   std::vector<Widget *> focusOrder_; // weak references, in widget attachment order
   std::vector<std::pair<int, GeometryListener>> geometryListeners_;
