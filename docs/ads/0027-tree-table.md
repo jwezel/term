@@ -22,12 +22,12 @@ Add `TreeTable<Index>` in `src/ui/tree_table.hh`, derived from `Table<Index>`, p
 
 `TreeTable` keeps the collapsed-node set and flattens currently reachable nodes in depth-first order into a
 `TableSource<Index>` installed on the base table. Base `Table` continues to own headers, column widths, row
-height, row-format widgets, current/scroll state, keyboard/mouse navigation, scrollbar painting, and
-`SelectEvent`/`ActivateEvent` emission. `Table` adds protected virtual hooks for input handlers, a protected
-`moveCurrent()`, and a protected virtual `eventItem()` so a derived table can intercept tree keys and keep the
-outline decoration out of event payloads. Silent programmatic changes preserve a cleared selection (`select(-1)`),
-and `refresh()` prunes collapsed ids that are gone or no longer branching while requiring stable node ids for
-surviving state.
+height, row-format widgets, current/scroll state, scrollbar painting, and default keyboard/mouse navigation;
+`TreeTable` overrides the input handlers only to claim tree keys and outline clicks before delegating the rest to
+the base table, and overrides `eventItem()` so selection events keep the raw first cell. `Table` adds protected
+virtual input hooks, a protected `moveCurrent()`, and that protected virtual `eventItem()`. Programmatic changes
+preserve a cleared selection (`select(-1)`), and `refresh()` prunes collapsed ids that are gone or no longer
+branching while requiring stable node ids for surviving state.
 
 The first text cell of each visible row is prefixed with an outline built from `UiStyle::tree`: ancestor
 continuation segments (`│ ` or two spaces), a `├─`/`└─` sibling connector, and a `▾ `/`▸ ` branch marker or leaf

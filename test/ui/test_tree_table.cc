@@ -103,6 +103,7 @@ TEST_CASE("Tree table") {
     CHECK(view.children(0) == (std::vector<i2>{1, 2}));
     CHECK(view.children(4) == (std::vector<i2>{5}));
     CHECK(jwezel::ui::tableCell(view.row(0), 0) == Text{"Documents"});
+    CHECK(jwezel::ui::tableCell(view[0], 0) == Text{"Documents"});
     CHECK(view.row(0)[2].isBool());
 
     auto owned{jwezel::ui::TreeTableSource<i2>::owned(nodes)};
@@ -129,6 +130,8 @@ TEST_CASE("Tree table") {
     CHECK_EQ(adapted.size(), i2{2});
     CHECK(adapted.roots() == (std::vector<i2>{0}));
     CHECK(adapted.children(0) == (std::vector<i2>{1}));
+    CHECK_EQ(jwezel::ui::tableCell(adapted.row(1), 0), Text{"Child"});
+    CHECK_EQ(jwezel::ui::tableCell(adapted.row(1), 1), Text{"file"});
 
     struct InterfaceSource: jwezel::ui::TreeTableSourceInterface<i2> {
       [[nodiscard]] auto size() const -> i2 override {return 1;}
@@ -142,6 +145,9 @@ TEST_CASE("Tree table") {
     const jwezel::ui::TreeTableSourceInterface<i2> &constInterface{interface};
     auto virtualized{jwezel::ui::TreeTableSource{constInterface}};
     CHECK_EQ(virtualized.size(), i2{1});
+    CHECK(virtualized.roots() == (std::vector<i2>{0}));
+    CHECK(virtualized.children(0).empty());
+    CHECK_EQ(jwezel::ui::tableCell(virtualized.row(0), 0), Text{"Only"});
 
     auto functions{jwezel::ui::TreeTableSource{
       []() -> i2 {return i2{1};},
@@ -151,9 +157,11 @@ TEST_CASE("Tree table") {
     }};
     CHECK_EQ(functions.size(), i2{1});
     CHECK(functions.roots() == (std::vector<i2>{0}));
+    CHECK(functions.children(0).empty());
+    CHECK_EQ(jwezel::ui::tableCell(functions.row(0), 0), Text{"Function"});
   }
 
-  SUBCASE("Tree table expands hierarchy outline and visible rows") {
+  SUBCASE("Tree table shows hierarchy outline and visible rows") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
     };
@@ -414,6 +422,14 @@ TEST_CASE("Tree table") {
     CHECK_EQ(label.content(), Text{"  └─  Team"});
     const auto screen{std::string{term.display().text()[Rectangle{0, 0, 40, 10}]}};
     CHECK_NE(screen.find("├─▾ Documents"), std::string::npos);
+
+    // A click inside column 0 but past the outline selects Work without toggling it.
+    send(inputWrite, "\x1b[<0;15;3M");
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;15;3m");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{1});
+    CHECK(table.expanded(1));
   }
 
   SUBCASE("Tree table keeps checkbox behavior in a boolean first column") {
@@ -431,6 +447,7 @@ TEST_CASE("Tree table") {
       jwezel::ui::TableRow{Text{"On"}, Text{"Name"}}
     };
     CHECK(table.row(0)[0].isBool());
+    CHECK(table.row(0)[0].boolean());
     CHECK_EQ(jwezel::ui::tableCell(table.row(0), 1), Text{"Parent"});
     CHECK_EQ(table.size(), i2{2});
     CHECK(table.expanded(0));
@@ -447,6 +464,7 @@ TEST_CASE("Tree table") {
     CHECK_EQ(table.size(), i2{2});
     CHECK_EQ(table.current(), i2{0});
     CHECK_EQ(table.currentNode(), i2{0});
+    CHECK(table.row(0)[0].boolean());
   }
 
   SUBCASE("Tree table restyles hierarchy glyphs and resizes columns") {

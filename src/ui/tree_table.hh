@@ -33,8 +33,6 @@ namespace jwezel::ui {
 /// @tparam     Index  The index type, which is the one the source reports from `size()`
 template<std::signed_integral Index = TableIndex>
 struct TreeTable: Table<Index> {
-  using Handler = jwezel::ui::Element::Handler;
-
   /// Create TreeTable with an explicit area
   ///
   /// @param[in]  host        The host Surface and root context
@@ -137,7 +135,6 @@ struct TreeTable: Table<Index> {
   void source(TreeTableSource<Index> source) {
     source_ = std::move(source);
     collapsed_.clear();
-    visible_.clear();
     rebuild(static_cast<Index>(-1), static_cast<Index>(-1));
   }
 
@@ -157,31 +154,34 @@ struct TreeTable: Table<Index> {
 
   /// Get an undecorated source row of a node
   ///
-  /// @param[in]  node  The node id, in `[0, nodeCount())`
+  /// An id outside `[0, nodeCount())` returns an empty row.
+  ///
+  /// @param[in]  node  The node id
   [[nodiscard]] auto nodeRow(Index node) const -> TableRow {
     return validNode(node)? source_.row(node): TableRow{};
   }
 
-  /// Whether a node has children
+  /// Whether a node has children; an invalid node id returns false
   [[nodiscard]] auto hasChildren(Index node) const -> bool {
     return validNode(node) and not source_.children(node).empty();
   }
 
-  /// Whether a node is expanded; leaves and uncollapsed branches are expanded
+  /// Whether a node is expanded; leaves and uncollapsed branches are expanded, invalid ids are not
   [[nodiscard]] auto expanded(Index node) const -> bool {
-    return validNode(node) and (not hasChildren(node) or not collapsed_.contains(node));
+    return validNode(node) and isExpanded(node, hasChildren(node));
   }
 
   /// Get the node id at a currently visible row, or -1
   [[nodiscard]] auto visibleNode(Index visibleIndex) const -> Index {
-    if (visibleIndex < 0 or static_cast<std::size_t>(visibleIndex) >= visible_.size()) {
-      return static_cast<Index>(-1);
-    }
-    return visible_[static_cast<std::size_t>(visibleIndex)].node;
+    const auto *entry{entryAt(visibleIndex)};
+    return entry? entry->node: static_cast<Index>(-1);
   }
 
   /// Get the currently visible row of a node, or -1 when it is hidden
   [[nodiscard]] auto visibleIndex(Index node) const -> Index {
+    if (node < 0) {
+      return static_cast<Index>(-1);
+    }
     for (std::size_t position{0}; position < visible_.size(); ++position) {
       if (visible_[position].node == node) {
         return static_cast<Index>(position);
@@ -192,8 +192,7 @@ struct TreeTable: Table<Index> {
 
   /// Get the node id of the current visible row, or -1
   [[nodiscard]] auto currentNode() const -> Index {
-    const auto current{Table<Index>::current()};
-    return current < 0? static_cast<Index>(-1): visibleNode(current);
+    return visibleNode(Table<Index>::current());
   }
 
   /// Collapse a branch without emitting an event
@@ -227,7 +226,9 @@ struct TreeTable: Table<Index> {
   }
 
   /// Register a handler for a user branch expansion change
-  auto onTreeEvent(const Handler &handler) -> int {return this->template on<TreeTableEvent>(handler);}
+  auto onTreeEvent(const jwezel::ui::Element::Handler &handler) -> int {
+    return this->template on<TreeTableEvent>(handler);
+  }
 
   /// Regenerate the outline after a style change and repaint
   void restyle() override {
@@ -244,43 +245,41 @@ struct TreeTable: Table<Index> {
   auto handleKey(const Event &event) -> bool override {
     const auto key{event.as<KeyEvent>().key()};
     const auto currentIndex{Table<Index>::current()};
-    const auto node{visibleNode(currentIndex)};
+    const auto *entry{entryAt(currentIndex)};
+    const auto node{entry? entry->node: static_cast<Index>(-1)};
     switch (key) {
       case Key::Left:
-      if (node < 0) {
+      if (not entry) {
         return false;
       }
-      if (hasChildren(node) and expanded(node)) {
+      if (entry->hasChildren and entry->expanded) {
         changeExpanded(node, false, event);
         return true;
       }
-      if (currentIndex >= 0 and static_cast<std::size_t>(currentIndex) < visible_.size()) {
-        const auto parent{visible_[static_cast<std::size_t>(currentIndex)].parentVisible};
-        if (parent >= 0) {
-          Table<Index>::moveCurrent(parent, event);
-        }
+      if (entry->parentVisible >= 0) {
+        Table<Index>::moveCurrent(entry->parentVisible, event);
       }
       return true;
 
       case Key::Right:
-      if (node < 0) {
+      if (not entry) {
         return false;
       }
-      if (hasChildren(node) and not expanded(node)) {
+      if (entry->hasChildren and not entry->expanded) {
         changeExpanded(node, true, event);
         return true;
       }
-      if (hasChildren(node) and expanded(node)) {
+      if (entry->hasChildren and entry->expanded) {
         const auto child{static_cast<Index>(currentIndex + 1)};
-        if (child >= 0 and static_cast<std::size_t>(child) < visible_.size()) {
+        if (entryAt(child)) {
           Table<Index>::moveCurrent(child, event);
         }
       }
       return true;
 
       case ' ':
-      if (node >= 0 and hasChildren(node)) {
-        changeExpanded(node, not expanded(node), event);
+      if (entry and entry->hasChildren) {
+        changeExpanded(node, not entry->expanded, event);
         return true;
       }
       return Table<Index>::handleKey(event);
@@ -295,23 +294,21 @@ struct TreeTable: Table<Index> {
     if (not mouse.modifiers().mod5 and mouse.button() == MouseButton::Button1 and
         mouse.action() == MouseAction::Down) {
       const auto rowIndex{this->itemAt(mouse.position())};
-      if (rowIndex >= 0 and static_cast<std::size_t>(rowIndex) < visible_.size()) {
-        const auto &entry{visible_[static_cast<std::size_t>(rowIndex)]};
-        const auto rawRow{source_.row(entry.node)};
-        const auto hasOutline{rawRow.empty() or not rawRow[0].isBool()};
-        if (entry.hasChildren and hasOutline) {
+      const auto *entry{entryAt(rowIndex)};
+      if (entry and entry->hasChildren) {
+        const auto hasOutline{not tableRowCell(source_.row(entry->node), 0).isBool()};
+        if (hasOutline) {
           const auto localX{mouse.position().x() - this->bounds().x1()};
-          const auto widths{this->columnWidths()};
-          const auto firstWidth{widths.empty()? Dim{0}: widths.front()};
+          const auto firstWidth{this->delegate().columnWidth(0)};
           const auto hitWidth{
             std::min(
-              toDim(Text{entry.prefix}.width()),
+              toDim(Text{entry->prefix}.width()),
               std::max<Dim>(0, firstWidth)
             )
           };
           if (localX >= 0 and localX < hitWidth) {
-            const auto node{entry.node};
-            const auto expandedNode{entry.expanded};
+            const auto node{entry->node};
+            const auto expandedNode{entry->expanded};
             Table<Index>::moveCurrent(rowIndex, event);
             changeExpanded(node, not expandedNode, event);
             return true;
@@ -339,29 +336,41 @@ struct TreeTable: Table<Index> {
     return node >= 0 and node < nodeCount();
   }
 
+  [[nodiscard]] auto isExpanded(Index node, bool children) const -> bool {
+    return not children or not collapsed_.contains(node);
+  }
+
+  [[nodiscard]] auto entryAt(Index visibleIndex) const -> const VisibleNode * {
+    if (visibleIndex < 0 or static_cast<std::size_t>(visibleIndex) >= visible_.size()) {
+      return nullptr;
+    }
+    return &visible_[static_cast<std::size_t>(visibleIndex)];
+  }
+
   [[nodiscard]] auto rawItem(Index node) const -> Text {
-    const auto raw{nodeRow(node)};
-    return raw.empty()? Text{}: tableCell(raw, 0);
+    return tableCell(nodeRow(node), 0);
   }
 
   [[nodiscard]] auto decoratedRow(Index visibleIndex) const -> TableRow {
-    if (visibleIndex < 0 or static_cast<std::size_t>(visibleIndex) >= visible_.size()) {
+    const auto *entry{entryAt(visibleIndex)};
+    if (not entry) {
       return {};
     }
-    const auto &entry{visible_[static_cast<std::size_t>(visibleIndex)]};
-    auto row{source_.row(entry.node)};
-    if (entry.prefix.empty()) {
+    auto row{source_.row(entry->node)};
+    if (entry->prefix.empty()) {
       return row;
     }
     if (row.empty()) {
-      return TableRow{TableCell{Text{entry.prefix}}};
+      return TableRow{TableCell{Text{entry->prefix}}};
     }
     if (not row[0].isBool()) {
+      // Text's string conversion ends every line with '\n'; drop only that final delimiter so an intentionally
+      // empty last cell line is preserved.
       auto text{static_cast<std::string>(row[0].text())};
       if (not text.empty() and text.back() == '\n') {
         text.pop_back();
       }
-      row[0] = TableCell{Text{entry.prefix + text}};
+      row[0] = TableCell{Text{entry->prefix + text}};
     }
     return row;
   }
@@ -402,7 +411,7 @@ struct TreeTable: Table<Index> {
     }
     const auto children{source_.children(node)};
     const auto hasChildren{not children.empty()};
-    const auto expandedNode{not hasChildren or not collapsed_.contains(node)};
+    const auto expandedNode{isExpanded(node, hasChildren)};
     const auto currentVisible{static_cast<Index>(visible.size())};
     visible.push_back(VisibleNode{
       node,
@@ -441,32 +450,28 @@ struct TreeTable: Table<Index> {
   void rebuild(Index preferredNode, Index fallbackNode) {
     const auto previousCurrent{Table<Index>::current()};
     const auto hadRows{Table<Index>::size() > 0};
-    auto preferred{preferredNode};
-    if (preferred < 0) {
-      if (previousCurrent >= 0 and static_cast<std::size_t>(previousCurrent) < visible_.size()) {
-        preferred = visible_[static_cast<std::size_t>(previousCurrent)].node;
-      }
-    }
     auto next{buildVisible()};
     visible_ = std::move(next);
     Table<Index>::source(TableSource<Index>{
       [this]() -> Index {return static_cast<Index>(visible_.size());},
       [this](Index index) -> TableRow {return decoratedRow(index);}
     });
-    auto target{visibleIndex(preferred)};
+    auto target{visibleIndex(preferredNode)};
     if (target < 0 and previousCurrent >= 0 and fallbackNode >= 0) {
       target = visibleIndex(fallbackNode);
     }
     if (target >= 0) {
       Table<Index>::select(target);
     } else if (visible_.empty() or (hadRows and previousCurrent < 0)) {
+      // Table::refresh() clamps a cleared selection back to row 0; restore the cleared state explicitly.
       Table<Index>::select(static_cast<Index>(-1));
     }
   }
 
   void pruneCollapsed() {
+    const auto count{nodeCount()};
     for (auto position{collapsed_.begin()}; position != collapsed_.end();) {
-      if (not validNode(*position) or not hasChildren(*position)) {
+      if (*position < 0 or *position >= count or source_.children(*position).empty()) {
         position = collapsed_.erase(position);
       } else {
         ++position;

@@ -682,8 +682,7 @@ struct Table: Widget {
   /// Defaults to the first cell of the row; derived tables can override it to keep a display decoration out of
   /// the event payload.
   [[nodiscard]] virtual auto eventItem(Index index) const -> Text {
-    const auto row{this->row(index)};
-    return row.empty()? Text{}: tableCell(row, 0);
+    return tableCell(this->row(index), 0);
   }
 
   virtual auto handleKey(const Event &event) -> bool {

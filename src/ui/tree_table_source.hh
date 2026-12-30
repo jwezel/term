@@ -29,9 +29,8 @@ struct TreeTableNode {
 /// Whether a type is a tree table source
 template<class S>
 concept TreeTableSourceLike =
-  std::signed_integral<SourceIndex<S>> and
+  TableSourceLike<S> and
   requires(const S &source, SourceIndex<S> index) {
-    { source.row(index) } -> TableRowLike;
     { source.roots() } -> std::convertible_to<std::vector<SourceIndex<S>>>;
     { source.children(index) } -> std::convertible_to<std::vector<SourceIndex<S>>>;
   };
@@ -97,7 +96,7 @@ auto ownedVectorFunctions(std::vector<TreeTableNode<Index>> nodes) -> std::tuple
 } // namespace tree_detail
 /// @endcond
 
-/// A tree table source as a value: hierarchy topology and rows owned by the widget
+/// A tree table source as a value: the topology and row functions a tree table needs
 ///
 /// The source exposes a total node count, node rows, ordered root ids, and ordered direct child ids. Constructors
 /// that take a reference keep a weak reference; the source must outlive the tree table. A vector lvalue is a
@@ -189,6 +188,11 @@ class TreeTableSource {
     return row_? row_(index): TableRow{};
   }
 
+  /// Get one node row; the same as `row`
+  [[nodiscard]] auto operator[](Index index) const -> TableRow {
+    return row(index);
+  }
+
   /// Get the ordered root node ids
   [[nodiscard]] auto roots() const -> std::vector<Index> {
     return roots_? roots_(): std::vector<Index>{};
@@ -224,13 +228,7 @@ class TreeTableSource {
 ///
 /// @tparam     Index  The node index type
 template<std::signed_integral Index = TableIndex>
-struct TreeTableSourceInterface {
-  virtual ~TreeTableSourceInterface() = default;
-
-  [[nodiscard]] virtual auto size() const -> Index = 0;
-
-  [[nodiscard]] virtual auto row(Index index) const -> TableRow = 0;
-
+struct TreeTableSourceInterface: TableSourceInterface<Index> {
   [[nodiscard]] virtual auto roots() const -> std::vector<Index> = 0;
 
   [[nodiscard]] virtual auto children(Index index) const -> std::vector<Index> = 0;
