@@ -256,6 +256,34 @@ TEST_CASE("Table") {
     CHECK_EQ(table.preferredSize(), (Vector{6, 4}));
   }
 
+  SUBCASE("Table paints its background across the whole area") {
+    constexpr jwezel::ui::ColorRoles<2> tableRoles{
+      {"list", jwezel::CharAttributes{jwezel::RgbWhite, jwezel::RgbMagenta}},
+      {"list.focus", jwezel::CharAttributes{jwezel::RgbWhite, jwezel::RgbMagenta}}
+    };
+    const jwezel::ui::ColorStyle tableColors{tableRoles};
+    const Char windowBackground{' ', jwezel::RgbNone, jwezel::RgbBlue4};
+    const Char tableBackground{' ', jwezel::RgbNone, jwezel::RgbGreen};
+    auto w1{
+      jwezel::ui::Window(ui_, windowBackground, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &tableColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TableRow> rows{{Text{"A"}, Text{"B"}}};
+    jwezel::ui::Table table{
+      w1,
+      Rectangle{0, 0, 12, 4},
+      jwezel::ui::TableSource<i2>{rows},
+      jwezel::ui::TableRow{Text{"Name"}, Text{"Kind"}},
+      {},
+      tableBackground
+    };
+    table.select(-1);
+    const auto &display{term.display().text()};
+    CHECK_EQ(display[Vector{0, 1}].attributes.fg, jwezel::RgbWhite);
+    CHECK_EQ(display[Vector{0, 1}].attributes.bg, jwezel::RgbGreen);
+    CHECK_EQ(display[Vector{10, 1}].attributes.bg, jwezel::RgbGreen);
+    CHECK_EQ(display[Vector{10, 3}].attributes.bg, jwezel::RgbGreen);
+  }
+
   SUBCASE("Table draws header and rows with columns") {
     auto w1{
       jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 30, 10}, Text{}, &noFrame, &plainColors, &noFrameStyle)

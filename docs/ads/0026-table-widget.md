@@ -61,3 +61,6 @@ I/O and no `src/term/` changes are needed.
   plus the bounded width scan.
 - Delegate ViewPort positioning uses host-content row coordinates mapped through the table's `SurfaceHost`; changing
   this contract must update both the table renderer and the delegate tests.
+- The table paints its own background (explicit or inherited) across the whole widget, including empty space; the
+  `list`/`list.focus` color roles contribute foreground and attributes without replacing that background, so row
+  cells and empty space share one background.

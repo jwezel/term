@@ -162,7 +162,9 @@ dimension (including a format widget's preferred size) over the header and a bou
 explicit widths, `rowHeight()`, and `headerHeight()` override the automatic sizes. Because the delegate view port is
 a `SurfaceHost`, custom delegates may also use widget columns and nested vertical or horizontal `Box` layouts, which
 remain `Surface::Element`s on the delegate surface. The table keeps current-row selection, keyboard/mouse scrolling,
-and a vertical scrollbar on body-row overflow; `Table` never derives from `Container`.
+and a vertical scrollbar on body-row overflow; `Table` never derives from `Container`. It paints its explicit or
+inherited background across the whole widget, including empty space, while the list color roles contribute
+foreground and attributes without replacing that background.
 `TableSource{source}` adapts by reference; `TableSource{rows}` is a non-owning vector view (an rvalue vector is
 owned), `TableSource<Index>::owned(rows)` copies an lvalue vector, and `TableSource{size, row}` wraps a function pair.
 
