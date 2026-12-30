@@ -70,8 +70,8 @@ the closing brace lines up with the declaration.
 
 ```cpp
 const Vector position{
-  static_cast<Dim>(area.x1() + (width - Dialog::width) / 2),
-  static_cast<Dim>(area.y1() + (height - Dialog::height) / 2)
+  static_cast<Dim>(area.x1() + (width - ShowcaseWindow::width) / 2),
+  static_cast<Dim>(area.y1() + (height - ShowcaseWindow::height) / 2)
 };
 ```
 

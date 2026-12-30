@@ -1,11 +1,12 @@
 ///
 /// Demo of the UI library
 ///
-/// A main window with a menu bar, a text area and an event log, and dialog windows that the menus open.
+/// A main window with a menu bar, a text area and an event log, and a modal widget showcase window with tabs for
+/// every widget category.
 /// It is a show case: look at the TODO(feature) notes for what a real application would miss.
 ///
-/// Keys: Tab / Shift-Tab move the focus, Alt+F / Alt+V / Alt+H or F10 open the menus, Esc closes popups and dialogs,
-/// Ctrl-C quits.
+/// Keys: Tab / Shift-Tab move the focus, Ctrl-N opens the widget showcase, Alt+F / Alt+V / Alt+H or F10 open the
+/// menus, Esc closes popups and the showcase, Ctrl-C quits.
 /// The mouse works as well: click to focus, click a menu entry, drag from the menu to an entry and let go.
 ///
 /// Like the other examples, the demo draws where the cursor is, scrolls the terminal if there is not enough room below
@@ -27,6 +28,9 @@
 #include <ui/checkbox.hh>
 #include <ui/color_style.hh>
 #include <ui/drop_down.hh>
+#include <ui/frame.hh>
+#include <ui/grid.hh>
+#include <ui/group_box.hh>
 #include <ui/horizontal_box.hh>
 #include <ui/label.hh>
 #include <ui/line_edit.hh>
@@ -34,7 +38,10 @@
 #include <ui/menu.hh>
 #include <ui/menu_bar.hh>
 #include <ui/radio_button.hh>
+#include <ui/scroll_bar.hh>
 #include <ui/tab_view.hh>
+#include <ui/table.hh>
+#include <ui/table_source.hh>
 #include <ui/text_area.hh>
 #include <ui/ui.hh>
 #include <ui/vertical_box.hh>
@@ -49,6 +56,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -59,6 +67,7 @@ using
   jwezel::Event,
   jwezel::Key,
   jwezel::i1,
+  jwezel::i2,
   jwezel::Rectangle,
   jwezel::Rgb,
   jwezel::RgbBlack,
@@ -86,6 +95,7 @@ using
   jwezel::bold,
   jwezel::toDim,
   jwezel::ui::Action,
+  jwezel::ui::BorderStyle,
   jwezel::ui::BoxLayout,
   jwezel::ui::Button,
   jwezel::ui::ButtonGroup,
@@ -95,23 +105,48 @@ using
   jwezel::ui::ColorRoles,
   jwezel::ui::ColorStyle,
   jwezel::ui::DropDown,
+  jwezel::ui::Element,
   jwezel::ui::FocusPolicy,
+  jwezel::ui::Frame,
+  jwezel::ui::Grid,
+  jwezel::ui::GridLayout,
+  jwezel::ui::GridOrder,
+  jwezel::ui::GroupBox,
   jwezel::ui::HorizontalBox,
+  jwezel::ui::InheritBackground,
+  jwezel::ui::ItemSelectionStyle,
   jwezel::ui::LayoutSize,
+  jwezel::ui::LayoutAlign,
   jwezel::ui::Label,
   jwezel::ui::LineEdit,
   jwezel::ui::ListBox,
+  jwezel::ui::ListEditor,
+  jwezel::ui::ListEditorEvent,
+  jwezel::ui::ListSource,
   jwezel::ui::Menu,
   jwezel::ui::MenuBar,
   jwezel::ui::MenuItem,
+  jwezel::ui::Orientation,
   jwezel::ui::RadioButton,
+  jwezel::ui::ScrollBar,
+  jwezel::ui::ScrollEvent,
+  jwezel::ui::ScrollOrientation,
+  jwezel::ui::SelectEvent,
+  jwezel::ui::SelectionEvent,
+  jwezel::ui::SelectionMode,
   jwezel::ui::SurfaceHost,
+  jwezel::ui::Table,
+  jwezel::ui::TableDelegate,
+  jwezel::ui::TableRow,
+  jwezel::ui::TableSource,
   jwezel::ui::TabView,
   jwezel::ui::TextArea,
+  jwezel::ui::ToggleEvent,
   jwezel::ui::Ui,
   jwezel::ui::UiStyle,
   jwezel::ui::VerticalBox,
   jwezel::ui::ViewPort,
+  jwezel::ui::Widget,
   jwezel::ui::Window;
 
 namespace {
@@ -154,7 +189,7 @@ constexpr ColorStyle mainColors{mainRoles};
 
 // Light dialog; it only has to name what is different from the main window, but it is a different table
 constexpr Rgb pale{0.88, 0.93, 1.0};
-constexpr ColorRoles<26> dialogRoles{
+constexpr ColorRoles<28> dialogRoles{
   {"frame", CharAttributes{RgbBlue5}},
   {"frame.inactive", CharAttributes{RgbGray4}},
   {"title", CharAttributes{RgbBlack, RgbNone, bold}},
@@ -172,6 +207,8 @@ constexpr ColorRoles<26> dialogRoles{
   {"dropdown.focus", CharAttributes{RgbWhite, RgbBlue7}},
   {"popup", CharAttributes{RgbBlack, RgbGray9}},
   {"popup.highlight", CharAttributes{RgbWhite, RgbBlue7, bold}},
+  {"menu", CharAttributes{RgbBlack, RgbGray7}},
+  {"menu.focus", CharAttributes{RgbBlack, RgbCyan7}},
   {"list", CharAttributes{RgbBlack, RgbWhite}},
   {"list.focus", CharAttributes{RgbBlack, pale}},
   {"list.selected", CharAttributes{RgbWhite, RgbBlue5}},
@@ -191,240 +228,660 @@ const Char desktopBackground{' ', RgbNone, RgbGray1};
 const Char mainBackground{' ', RgbNone, RgbBlue2};
 const Char dialogBackground{' ', RgbNone, RgbGray9};
 
-//~Helpers~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//~Pages~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-/// Text without the line ends
-auto plain(const Text &text) -> std::string {
-  auto result{std::string(text)};
-  while (not result.empty() and result.back() == '\n') {
-    result.pop_back();
-  }
-  return result;
-}
+using Log = std::function<void(std::string)>;
 
-/// How important a contact is.
-enum class Importance {
-  unimportant,
-  average,
-  important
+struct ShowcaseRow {
+  Text name;
+  int age;
+  bool active;
 };
 
-/// Value-owned data collected by the address-book dialog.
-struct PersonRecord {
-  std::string title;
-  std::string firstName;
-  std::string middleName;
-  std::string lastName;
-  std::string birthDate;
-  std::string gender;
-  std::string email;
-  std::string phone;
-  std::string mobile;
-  std::string website;
-  std::string company;
-  std::string jobTitle;
-  std::string addressLine1;
-  std::string addressLine2;
-  std::string city;
-  std::string region;
-  std::string postalCode;
-  std::string country;
-  std::vector<std::string> traits;
-  std::vector<std::string> preferredTraits;
-  std::string notes;
-  bool active{true};
-  Importance importance{Importance::average};
+struct ShowcaseTableSource {
+  const std::vector<ShowcaseRow> &rows;
 
-  [[nodiscard]] auto displayName() const -> std::string {
-    auto result{title};
-    for (const auto &part: {firstName, middleName, lastName}) {
-      if (not part.empty()) {
-        result += (result.empty()? "": " ") + part;
-      }
-    }
-    if (result.empty()) {
-      result = "Unnamed contact";
-    }
-    return result;
+  [[nodiscard]] auto size() const -> jwezel::i2 {
+    return static_cast<jwezel::i2>(rows.size());
   }
 
-  [[nodiscard]] auto summary() const -> std::string {
-    auto result{displayName()};
-    for (const auto &part: {city, email}) {
-      if (not part.empty()) {
-        result += std::format("  ·  {}", part);
-      }
-    }
-    if (not active) {
-      result += "  ·  inactive";
-    }
-    if (importance == Importance::important) {
-      result += "  ·  important";
-    } else if (importance == Importance::unimportant) {
-      result += "  ·  unimportant";
-    }
-    for (const auto &trait: traits) {
-      const auto preferred{std::find(preferredTraits.begin(), preferredTraits.end(), trait) != preferredTraits.end()};
-      result += std::format("  ·  {}{}", trait, preferred? " *": "");
-    }
-    return result;
+  [[nodiscard]] auto row(jwezel::i2 index) const -> std::tuple<Text, int, bool> {
+    const auto &item{rows[static_cast<std::size_t>(index)]};
+    return std::tuple<Text, int, bool>{item.name, item.age, item.active};
   }
 };
 
-//~Dialog~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-/// A parallel label/editor column. The buddy relationship makes corresponding rows share their preferred heights.
-struct FieldColumn {
-  FieldColumn(Container &parent, size_t rows, bool stretchRows=false):
-  layout{
-    parent, RectangleDefault,
+struct BasicsPage {
+  BasicsPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  left_{host, Rectangle{1, 0, 20, 1}, Text{"Left"}},
+  center_{host, Rectangle{21, 0, 41, 1}, Text{"Center"}},
+  right_{host, Rectangle{42, 0, 62, 1}, Text{"Right"}},
+  multiline_{host, Rectangle{1, 1, 20, 3}, Text{"Multi\nline"}},
+  buttonRow_{
+    host,
+    Rectangle{1, 4, 62, 5},
     BoxLayout{
       .weights = {},
-      .sizes = {LayoutSize::fit, LayoutSize::stretch},
+      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
       .alignments = {},
       .spacing = 1,
+      .padding = 0
     }
   },
-  labels{
-    layout, RectangleDefault,
+  one_{host, Text{"One"}},
+  two_{host, Text{"Two"}},
+  wide_{host, Text{"Wider"}},
+  checkboxRow_{
+    host, Rectangle{1, 6, 62, 7},
+    BoxLayout{.weights = {}, .sizes = {LayoutSize::fit, LayoutSize::fit}, .alignments = {}, .spacing = 1, .padding = 0}
+  },
+  checked_{host, Text{"Checked"}, true},
+  unchecked_{host, Text{"Unchecked"}, false},
+  radioRow_{
+    host, Rectangle{1, 8, 62, 9},
     BoxLayout{
       .weights = {},
-      .sizes = std::vector<LayoutSize>(rows, stretchRows? LayoutSize::stretch: LayoutSize::fit),
+      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
       .alignments = {},
+      .spacing = 1,
+      .padding = 0
     }
   },
-  editors{
-    layout, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = std::vector<LayoutSize>(rows, stretchRows? LayoutSize::stretch: LayoutSize::fit),
-      .alignments = {},
-    }
+  radioOne_{host, Text{"Alpha"}, true},
+  radioTwo_{host, Text{"Beta"}, false},
+  radioThree_{host, Text{"Gamma"}, false},
+  standalone_{host, Text{"Standalone"}, false},
+  radioGroup_{},
+  status_{host, Rectangle{1, 10, 62, 12}, Text{"Events appear here"}}
+  {
+    left_.horizontalAlignment(ContentAlignment::begin);
+    center_.horizontalAlignment(ContentAlignment::center);
+    right_.horizontalAlignment(ContentAlignment::end);
+    multiline_.verticalAlignment(ContentAlignment::center);
+    buttonRow_.add(one_);
+    buttonRow_.add(two_);
+    buttonRow_.add(wide_);
+    one_.onPress([this](const Element &, const Event &) {setStatus("Button: One"); return true;});
+    two_.onPress([this](const Element &, const Event &) {setStatus("Button: Two"); return true;});
+    wide_.onPress([this](const Element &, const Event &) {setStatus("Button: Wider"); return true;});
+    checkboxRow_.add(checked_);
+    checkboxRow_.add(unchecked_);
+    checked_.onToggle(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Checkbox Checked: {}", event.as<ToggleEvent>().checked()? "on": "off"));
+        return true;
+      }
+    );
+    unchecked_.onToggle(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Checkbox Unchecked: {}", event.as<ToggleEvent>().checked()? "on": "off"));
+        return true;
+      }
+    );
+    radioRow_.add(radioOne_);
+    radioRow_.add(radioTwo_);
+    radioRow_.add(radioThree_);
+    radioRow_.add(standalone_);
+    radioGroup_.add(radioOne_);
+    radioGroup_.add(radioTwo_);
+    radioGroup_.add(radioThree_);
+    radioOne_.onToggle(
+      [this](const Element &, const Event &event) {
+        if (event.as<ToggleEvent>().checked()) {
+          setStatus("Radio: Alpha");
+        }
+        return true;
+      }
+    );
+    radioTwo_.onToggle(
+      [this](const Element &, const Event &event) {
+        if (event.as<ToggleEvent>().checked()) {
+          setStatus("Radio: Beta");
+        }
+        return true;
+      }
+    );
+    radioThree_.onToggle(
+      [this](const Element &, const Event &event) {
+        if (event.as<ToggleEvent>().checked()) {
+          setStatus("Radio: Gamma");
+        }
+        return true;
+      }
+    );
+    standalone_.onToggle(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Radio Standalone: {}", event.as<ToggleEvent>().checked()? "on": "off"));
+        return true;
+      }
+    );
   }
-  {}
 
-  HorizontalBox layout;
-  VerticalBox labels;
-  VerticalBox editors;
+  void setStatus(const std::string &text) {
+    status_.content(Text{text});
+    log_(text);
+  }
+
+  Log log_;
+  Label left_;
+  Label center_;
+  Label right_;
+  Label multiline_;
+  HorizontalBox buttonRow_;
+  Button one_;
+  Button two_;
+  Button wide_;
+  HorizontalBox checkboxRow_;
+  Checkbox checked_;
+  Checkbox unchecked_;
+  HorizontalBox radioRow_;
+  RadioButton radioOne_;
+  RadioButton radioTwo_;
+  RadioButton radioThree_;
+  RadioButton standalone_;
+  ButtonGroup radioGroup_;
+  Label status_;
 };
 
-/// Two field columns arranged side by side.
-///
-/// The row is a root-level layout until a dialog page or group box adopts it as a child; this lets the owner own the
-/// content layout without the field pair knowing about the owner.
-struct FieldPair {
-  FieldPair(SurfaceHost &host, size_t rows):
-  layout{
-    host, RectangleDefault,
+struct InputPage {
+  InputPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  shortLabel_{host, Rectangle{1, 0, 13, 1}, Text{"Short"}},
+  shortInput_{host, Rectangle{14, 0, 45, 1}, "Ada Lovelace"},
+  longLabel_{host, Rectangle{1, 1, 13, 2}, Text{"Long"}},
+  longInput_{
+    host,
+    Rectangle{14, 1, 45, 2},
+    "This line is deliberately wider than its edit box so it scrolls horizontally."
+  },
+  emptyLabel_{host, Rectangle{1, 2, 13, 3}, Text{"Empty"}},
+  emptyInput_{host, Rectangle{14, 2, 45, 3}, ""},
+  notesLabel_{host, Rectangle{1, 3, 13, 4}, Text{"Notes"}},
+  notes_{
+    host,
+    Rectangle{14, 3, 63, 9},
+    "This text area is deliberately wider and taller than its box.\n"
+    "Its second line is long enough to need a horizontal scrollbar beside the vertical one.\n"
+    "Line three\n"
+    "Line four\n"
+    "Line five\n"
+    "Line six\n"
+    "Line seven\n"
+  },
+  chooseLabel_{host, Rectangle{1, 9, 13, 10}, Text{"Pick"}},
+  choose_{
+    host,
+    Rectangle{14, 9, 38, 10},
+    std::vector<Text>{Text{"One"}, Text{"Two"}, Text{"Three"}, Text{"Four"}},
+    jwezel::ui::ListIndex{1}
+  },
+  captionLabel_{host, Rectangle{1, 10, 13, 11}, Text{"Caption"}},
+  captionChoice_{
+    host,
+    Rectangle{14, 10, 38, 11},
+    std::vector<Text>{Text{"Alpha"}, Text{"Beta"}, Text{"Gamma"}},
+    jwezel::ui::ListIndex{0}
+  },
+  status_{host, Rectangle{1, 12, 62, 14}, Text{"Events appear here"}}
+  {
+    const auto link{[](Label &label, Widget &input) {
+      label.buddy(input);
+      label.verticalAlignment(ContentAlignment::center);
+    }};
+    link(shortLabel_, shortInput_);
+    link(longLabel_, longInput_);
+    link(emptyLabel_, emptyInput_);
+    link(notesLabel_, notes_);
+    link(chooseLabel_, choose_);
+    link(captionLabel_, captionChoice_);
+    captionChoice_.caption(Text{"Pick one"});
+    choose_.onSelect(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("DropDown picked #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+    captionChoice_.onSelect(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Caption DropDown picked #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+  }
+
+  void setStatus(const std::string &text) {
+    status_.content(Text{text});
+    log_(text);
+  }
+
+  Log log_;
+  Label shortLabel_;
+  LineEdit shortInput_;
+  Label longLabel_;
+  LineEdit longInput_;
+  Label emptyLabel_;
+  LineEdit emptyInput_;
+  Label notesLabel_;
+  TextArea notes_;
+  Label chooseLabel_;
+  DropDown choose_;
+  Label captionLabel_;
+  DropDown captionChoice_;
+  Label status_;
+};
+
+struct ChoicesPage {
+  ChoicesPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  singleLabel_{host, Rectangle{1, 0, 31, 1}, Text{"Single (caret, disabled row)"}},
+  multipleLabel_{host, Rectangle{33, 0, 63, 1}, Text{"Multiple (highlight)"}},
+  single_{
+    host,
+    Rectangle{1, 1, 31, 7},
+    ListSource<i1>{std::vector<Text>{
+      Text{"One"}, Text{"Two"}, Text{"Three"}, Text{"Four"}, Text{"Five"}, Text{"Six"}, Text{"Seven"}
+    }},
+    SelectionMode::single,
+    i1{0}
+  },
+  multiple_{
+    host,
+    Rectangle{33, 1, 63, 7},
+    ListSource<i1>{std::vector<Text>{
+      Text{"Red"}, Text{"Green"}, Text{"Blue"}, Text{"Cyan"}, Text{"Yellow"}, Text{"Magenta"}, Text{"Black"}
+    }},
+    SelectionMode::multiple,
+    i1{0}
+  },
+  editorRow_{
+    host, Rectangle{1, 8, 63, 20},
+    BoxLayout{.weights = {}, .sizes = {LayoutSize::stretch}, .alignments = {}, .spacing = 0, .padding = 0}
+  },
+  editor_{
+    host,
+    std::vector<Text>{Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}, Text{"Patient"}},
+    std::vector<Text>{Text{"Kind"}}
+  },
+  status_{host, Rectangle{1, 7, 63, 8}, Text{"List selection and ListEditor events appear here"}}
+  {
+    single_.itemSelectionStyle(ItemSelectionStyle::caret);
+    single_.itemEnabled([](i1 index) {return index != i1{2};});
+    single_.select(i1{1});
+    multiple_.itemEnabled([](i1 index) {return index != i1{3};});
+    multiple_.select(i1{0});
+    multiple_.addSelection(i1{2});
+    single_.onSelect(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("ListBox single: #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+    multiple_.onSelection(
+      [this](const Element &, const Event &event) {
+        const auto &selection{event.as<SelectionEvent>()};
+        setStatus(std::format(
+          "ListBox multiple: {} #{}",
+          selection.selected()? "selected": "deselected",
+          selection.index()
+        ));
+        return true;
+      }
+    );
+    editorRow_.add(editor_);
+    editor_.onChange(
+      [this](const Element &, const Event &event) {
+        const auto &change{event.as<ListEditorEvent>()};
+        setStatus(std::format(
+          "ListEditor {}: {} choices",
+          change.change() == ListEditorEvent::Change::choices? "choices": "selection",
+          change.choices().size()
+        ));
+        return true;
+      }
+    );
+  }
+
+  void setStatus(const std::string &text) {
+    status_.content(Text{text});
+    log_(text);
+  }
+
+  Log log_;
+  Label singleLabel_;
+  Label multipleLabel_;
+  ListBox<i1> single_;
+  ListBox<i1> multiple_;
+  HorizontalBox editorRow_;
+  jwezel::ui::ListEditor editor_;
+  Label status_;
+};
+
+struct DataPage {
+  DataPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  rows_{
+    {Text{"Ada"}, 36, true},
+    {Text{"Grace"}, 85, false},
+    {Text{"Linus"}, 55, true},
+    {Text{"Margaret"}, 90, true},
+    {Text{"Donald"}, 88, false},
+    {Text{"Barbara"}, 79, true},
+    {Text{"Ken"}, 81, true},
+    {Text{"Edsger"}, 82, false},
+  },
+  source_{rows_},
+  tableLabel_{host, Rectangle{1, 0, 34, 1}, Text{"Typed table"}},
+  table_{
+    host,
+    Rectangle{1, 1, 34, 9},
+    TableSource<jwezel::i2>{source_},
+    TableRow{Text{"Name"}, Text{"Age"}, Text{"On"}}
+  },
+  rows2_{
+    {Text{"Ada"}, true},
+    {Text{"Grace"}, false},
+  },
+  source2_{rows2_},
+  table2Label_{host, Rectangle{37, 0, 63, 1}, Text{"Row format map"}},
+  delegate_{host, 2, {}, Char{' '}},
+  override_{delegate_.viewPort(), Rectangle{0, 0, 1, 1}, Text{"on"}, false, Char{' '}},
+  table2_{
+    host,
+    Rectangle{37, 1, 63, 6},
+    TableSource<jwezel::i2>{source2_},
+    delegate_,
+    TableRow{Text{"Who"}, Text{"On"}}
+  },
+  status_{host, Rectangle{1, 9, 63, 10}, Text{"Table events appear here"}},
+  scrollLabel_{host, Rectangle{1, 10, 30, 11}, Text{"ScrollBars"}},
+  vbar_{host, Rectangle{2, 11, 3, 19}, ScrollOrientation::vertical},
+  hbar_{host, Rectangle{7, 15, 38, 16}, ScrollOrientation::horizontal},
+  scrollStatus_{host, Rectangle{7, 11, 38, 14}, Text{"vertical 0 · horizontal 0"}}
+  {
+    delegate_.rowFormat({{1, &override_}});
+    table2_.rowFormat(delegate_.rowFormat());
+    table_.onSelect(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Table row #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+    table2_.onSelect(
+      [this](const Element &, const Event &event) {
+        setStatus(std::format("Row format table row #{}", event.as<SelectEvent>().index()));
+        return true;
+      }
+    );
+    vbar_.set(40, 8, 0);
+    hbar_.set(40, 10, 0);
+    vbar_.onScroll(
+      [this](const Element &, const Event &event) {
+        vOffset_ = event.as<ScrollEvent>().offset();
+        vbar_.set(40, 8, vOffset_);
+        updateScrollStatus();
+        return true;
+      }
+    );
+    hbar_.onScroll(
+      [this](const Element &, const Event &event) {
+        hOffset_ = event.as<ScrollEvent>().offset();
+        hbar_.set(40, 10, hOffset_);
+        updateScrollStatus();
+        return true;
+      }
+    );
+  }
+
+  void updateScrollStatus() {
+    const auto text{std::format("vertical {} · horizontal {}", vOffset_, hOffset_)};
+    scrollStatus_.content(Text{text});
+    log_(text);
+  }
+
+  void setStatus(const std::string &text) {
+    status_.content(Text{text});
+    log_(text);
+  }
+
+  Log log_;
+  std::vector<ShowcaseRow> rows_;
+  ShowcaseTableSource source_;
+  Label tableLabel_;
+  Table<jwezel::i2> table_;
+  std::vector<TableRow> rows2_;
+  TableSource<i2> source2_;
+  Label table2Label_;
+  TableDelegate delegate_;
+  Checkbox override_;
+  Table<jwezel::i2> table2_;
+  Label status_;
+  Label scrollLabel_;
+  ScrollBar vbar_;
+  ScrollBar hbar_;
+  Label scrollStatus_;
+  Dim vOffset_{0};
+  Dim hOffset_{0};
+};
+
+struct LayoutPage {
+  LayoutPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  heavy_{host, Rectangle{1, 0, 20, 4}, InheritBackground, BorderStyle{2, 0, false}, Text{"Heavy"}},
+  dashed_{host, Rectangle{22, 0, 41, 4}, InheritBackground, BorderStyle{1, 1, false}, Text{"Dashed"}},
+  rounded_{host, Rectangle{43, 0, 62, 4}, InheritBackground, BorderStyle{1, 0, true}, Text{"Rounded"}},
+  heavyLabel_{host, Rectangle{2, 1, 19, 2}, Text{"Frame border"}},
+  dashedLabel_{host, Rectangle{23, 1, 40, 2}, Text{"Frame border"}},
+  roundedLabel_{host, Rectangle{44, 1, 61, 2}, Text{"Frame border"}},
+  groupA_{
+    host,
+    Rectangle{1, 4, 31, 10},
+    Text{"GroupBox"},
+    BoxLayout{.weights = {}, .sizes = {LayoutSize::fit, LayoutSize::fit}, .alignments = {}, .spacing = 0, .padding = 0},
+    Orientation::vertical
+  },
+  groupALabel_{host, Text{"Vertical layout"}},
+  groupACheck_{host, Text{"Nested checkbox"}, true},
+  groupB_{
+    host,
+    Rectangle{33, 4, 63, 10},
+    Text{"Horizontal"},
     BoxLayout{
       .weights = {},
-      .sizes = {LayoutSize::stretch, LayoutSize::stretch},
+      .sizes = {LayoutSize::fit, LayoutSize::fit},
       .alignments = {},
-      .spacing = 2,
+      .spacing = 1,
+      .padding = 0
+    },
+    Orientation::horizontal
+  },
+  groupBLabel_{host, Text{"GroupBox"}},
+  groupBCheck_{host, Text{"Children"}, false},
+  gridA_{
+    host,
+    Rectangle{1, 11, 31, 17},
+    GridLayout{
+      .columns = 2,
+      .columnWeights = {1., 2.},
+      .rowWeights = {},
+      .columnSpacing = 1,
+      .rowSpacing = 0,
+      .padding = 0,
+      .order = GridOrder::rowMajor
     }
   },
-  left{layout, rows},
-  right{layout, rows}
-  {}
-
-  HorizontalBox layout;
-  FieldColumn left;
-  FieldColumn right;
-};
-
-/// A compact, consistently aligned label and single-line editor.
-struct TextField {
-  TextField(
-    SurfaceHost &host,
-    Container &labelParent,
-    Container &inputParent,
-    std::string_view caption,
-    std::string_view initial={}
-  ):
-  input{host, initial},
-  label{host, Text{caption}}
-  {
-    labelParent.add(label);
-    inputParent.add(input);
-    label.buddy(input);
-    label.verticalAlignment(ContentAlignment::center);
-  }
-
-  [[nodiscard]] auto value() const -> std::string {return input.contents();}
-
-  LineEdit input;
-  Label label;
-};
-
-/// A label and a choice list, for values that should come from a known set.
-struct ChoiceField {
-  ChoiceField(
-    SurfaceHost &host,
-    Container &labelParent,
-    Container &inputParent,
-    std::string_view caption,
-    const std::vector<Text> &options,
-    Dim selected=0
-  ):
-  input{host, options, selected},
-  label{host, Text{caption}}
-  {
-    labelParent.add(label);
-    inputParent.add(input);
-    label.buddy(input);
-    label.verticalAlignment(ContentAlignment::center);
-  }
-
-  [[nodiscard]] auto value() const -> std::string {
-    const auto selected{input.selected()};
-    if (selected < 0) {
-      return {};
+  gridALabel{host, Text{"A1"}},
+  gridBLabel{host, Text{"A2"}},
+  gridCLabel{host, Text{"A3"}},
+  gridDLabel{host, Text{"A4"}},
+  gridB_{
+    host,
+    Rectangle{33, 11, 63, 17},
+    GridLayout{
+      .columns = 2,
+      .columnWeights = {},
+      .rowWeights = {},
+      .columnSpacing = 1,
+      .rowSpacing = 0,
+      .padding = 0,
+      .order = GridOrder::columnMajor
     }
-    auto result{plain(input.items()[static_cast<size_t>(selected)])};
-    return result == "Select"? std::string{}: result;
-  }
-
-  DropDown input;
-  Label label;
-};
-
-/// A label and a multi-line editor; the containing row may stretch both to the same height.
-struct NotesField {
-  NotesField(SurfaceHost &host, Container &labelParent, Container &inputParent):
-  input{host, ""},
-  label{host, Text{"Notes"}}
+  },
+  gridELabel{host, Text{"B1"}},
+  gridFLabel{host, Text{"B2"}},
+  gridGLabel{host, Text{"B3"}},
+  gridHLabel{host, Text{"B4"}},
+  alignRow_{
+    host,
+    Rectangle{1, 18, 63, 20},
+    BoxLayout{
+      .weights = {},
+      .sizes = {LayoutSize::fit, LayoutSize::stretch, LayoutSize::fit},
+      .alignments = {LayoutAlign::begin, LayoutAlign::center, LayoutAlign::end},
+      .spacing = 1,
+      .padding = 0
+    }
+  },
+  alignFirst_{host, Text{"fit"}},
+  alignStretch_{host, Text{"stretch"}},
+  alignLast_{host, Text{"end"}}
   {
-    labelParent.add(label);
-    inputParent.add(input);
-    label.buddy(input);
-    label.verticalAlignment(ContentAlignment::center);
+    heavy_.titlePadding(1);
+    dashed_.titlePadding(1);
+    rounded_.titlePadding(1);
+    for (auto *label: {&heavyLabel_, &dashedLabel_, &roundedLabel_}) {
+      label->verticalAlignment(ContentAlignment::center);
+    }
+    groupA_.add(groupALabel_);
+    groupA_.add(groupACheck_);
+    groupB_.add(groupBLabel_);
+    groupB_.add(groupBCheck_);
+    for (auto *label: {
+      &gridALabel, &gridBLabel, &gridCLabel, &gridDLabel,
+      &gridELabel, &gridFLabel, &gridGLabel, &gridHLabel
+    }) {
+      label->horizontalAlignment(ContentAlignment::center);
+      label->verticalAlignment(ContentAlignment::center);
+    }
+    gridA_.add(gridALabel);
+    gridA_.add(gridBLabel);
+    gridA_.add(gridCLabel);
+    gridA_.add(gridDLabel);
+    gridB_.add(gridELabel);
+    gridB_.add(gridFLabel);
+    gridB_.add(gridGLabel);
+    gridB_.add(gridHLabel);
+    alignRow_.add(alignFirst_);
+    alignRow_.add(alignStretch_);
+    alignRow_.add(alignLast_);
   }
 
-  [[nodiscard]] auto value() const -> std::string {return input.contents();}
-
-  TextArea input;
-  Label label;
+  Log log_;
+  Frame heavy_;
+  Frame dashed_;
+  Frame rounded_;
+  Label heavyLabel_;
+  Label dashedLabel_;
+  Label roundedLabel_;
+  GroupBox groupA_;
+  Label groupALabel_;
+  Checkbox groupACheck_;
+  GroupBox groupB_;
+  Label groupBLabel_;
+  Checkbox groupBCheck_;
+  Grid gridA_;
+  Label gridALabel;
+  Label gridBLabel;
+  Label gridCLabel;
+  Label gridDLabel;
+  Grid gridB_;
+  Label gridELabel;
+  Label gridFLabel;
+  Label gridGLabel;
+  Label gridHLabel;
+  HorizontalBox alignRow_;
+  Label alignFirst_;
+  Label alignStretch_;
+  Label alignLast_;
 };
 
-///
-/// A detailed person and address form split into Personal, Contact, Address, and Notes tabs. It uses the same
-/// ordinary widgets as the rest of the demo; the footer actions stay outside the tabs.
-///
-/// The dialog owns its window and widgets as plain members; they are destroyed in reverse order, widgets and page
-/// layouts before the TabView that owns the page ViewPorts.
-/// The result is reported to `done`, which must not destroy the dialog right away: the dialog is in the middle of
-/// handling an event then. The owner destroys it when it is back in its loop.
-struct Dialog {
-  using Done = std::function<void(bool accepted, const PersonRecord &person)>;
+struct MenusPage {
+  MenusPage(SurfaceHost &host, Log log):
+  log_{std::move(log)},
+  title_{host, Rectangle{1, 0, 62, 1}, Text{"MenuBar, Menu, and MenuItem variants"}},
+  status_{host, Rectangle{1, 2, 62, 3}, Text{"Choose a menu item to see its event"}},
+  hint_{host, Rectangle{1, 4, 62, 5}, Text{"F10 bar  ·  Alt+A opens  ·  Left/Right moves"}},
+  openAction_{[this] {setStatus("Menu: Open");}},
+  toggleAction_{
+    [this] {
+      const auto checked{not actionsMenu_.checked(1)};
+      actionsMenu_.checked(1, checked);
+      setStatus(checked? "Menu: marks checked": "Menu: marks cleared");
+    }
+  },
+  disabledAction_{[this] {setStatus("Menu: disabled action triggered");}},
+  subAction_{[this] {setStatus("Menu: submenu action");}},
+  moreAction_{[this] {setStatus("Menu: More info");}},
+  subMenu_{host, Rectangle{0, 0, 0, 0}, std::vector<MenuItem>{{Text{"Sub item"}, &subAction_}}},
+  actionsMenu_{
+    host,
+    Rectangle{1, 1, 12, 2},
+    std::vector<MenuItem>{
+      {Text{"Open"}, &openAction_, Text{"Hint"}},
+      {Text{"Marks"}, &toggleAction_, {}, nullptr, true},
+      MenuItem::rule(),
+      {Text{"Disabled"}, &disabledAction_, Text{"off"}},
+      MenuItem::withSubmenu(Text{"Submenu"}, subMenu_),
+    }
+  },
+  moreMenu_{host, Rectangle{12, 1, 24, 2}, std::vector<MenuItem>{{Text{"Info"}, &moreAction_}}},
+  menuBar_{std::vector<Menu *>{&actionsMenu_, &moreMenu_}}
+  {
+    disabledAction_.enabled(false);
+    subMenu_.focusPolicy(FocusPolicy::none);
+    actionsMenu_.caption(Text{"Actions"});
+    moreMenu_.caption(Text{"More"});
+    menuBar_.arrange(Rectangle{1, 1, 60, 2});
+    menuBar_.accelerate(Key::F10);
+    menuBar_.mnemonic(actionsMenu_, Key::AltA);
+  }
 
+  void setStatus(const std::string &text) {
+    status_.content(Text{text});
+    log_(text);
+  }
+
+  Log log_;
+  Label title_;
+  Label status_;
+  Label hint_;
+  Action openAction_;
+  Action toggleAction_;
+  Action disabledAction_;
+  Action subAction_;
+  Action moreAction_;
+  Menu subMenu_;
+  Menu actionsMenu_;
+  Menu moreMenu_;
+  MenuBar menuBar_;
+};
+
+struct ShowcaseWindow {
   static constexpr Dim width{66};
   static constexpr Dim height{24};
 
-  Dialog(Ui &ui, const Vector &position, const ColorStyle *colors, const UiStyle *style, const Done &done):
+  ShowcaseWindow(
+    Ui &ui,
+    const Vector &position,
+    const ColorStyle *colors,
+    const UiStyle *style,
+    Log log,
+    std::function<void()> done
+  ):
   window_{
     ui, dialogBackground,
-    Rectangle{position, Vector{static_cast<Dim>(position.x() + width), static_cast<Dim>(position.y() + height)}},
-    Text{" New person & address "}, nullptr, colors, style
+    Rectangle{position, Vector{toDim(position.x() + width), toDim(position.y() + height)}},
+    Text{" Widget showcase "}, nullptr, colors, style
   },
   body_{
     window_, RectangleDefault,
@@ -433,368 +890,78 @@ struct Dialog {
       .sizes = {LayoutSize::stretch, LayoutSize::fit},
       .alignments = {},
       .spacing = 0,
-      .padding = 0,
+      .padding = 0
     }
   },
   tabs_{window_},
-  personPage_{&tabs_.add(Text{"Personal"})},
-  contactPage_{&tabs_.add(Text{"Contact"})},
-  addressPage_{&tabs_.add(Text{"Address"})},
-  notesPage_{&tabs_.add(Text{"Notes"})},
-  personLayout_{
-    *personPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::fit, LayoutSize::fit, LayoutSize::fit},
-      .alignments = {},
-      .spacing = 1,
-      .padding = 0,
-    }
-  },
-  personal_{*personPage_, 3},
-  title_{
-    *personPage_, personal_.left.labels, personal_.left.editors, "Title",
-    {Text{"Select"}, Text{"Mx."}, Text{"Ms."}, Text{"Mr."}, Text{"Dr."}, Text{"Prof."}}
-  },
-  firstName_{*personPage_, personal_.right.labels, personal_.right.editors, "First name"},
-  middleName_{*personPage_, personal_.left.labels, personal_.left.editors, "Middle"},
-  lastName_{*personPage_, personal_.right.labels, personal_.right.editors, "Last name"},
-  birthDate_{*personPage_, personal_.left.labels, personal_.left.editors, "Birth date"},
-  gender_{*personPage_, personal_.right.labels, personal_.right.editors, "Gender", {
-    Text{"Select"}, Text{"Woman"}, Text{"Man"}, Text{"Non-binary"}, Text{"Self-describe"}, Text{"Prefer not to say"},
-  }},
-  traitsRow_{
-    *personPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::fit, LayoutSize::stretch},
-      .alignments = {jwezel::ui::LayoutAlign::center, jwezel::ui::LayoutAlign::stretch},
-      .spacing = 1,
-      .padding = 0,
-    }
-  },
-  traitsLabel_{*personPage_, Text{"Traits"}},
-  traits_{
-    *personPage_,
-    {Text{"Kind"}, Text{"Curious"}, Text{"Punctual"}},
-    {Text{"Kind"}}
-  },
-  importanceRow_{
-    *personPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-        LayoutSize::fit,
-      },
-      .alignments = {},
-      .spacing = 1,
-      .padding = 0,
-    }
-  },
-  importanceLabel_{*personPage_, Text{"Importance:"}},
-  importanceUnimportant_{*personPage_, Text{"Unimportant"}, false},
-  importanceAverage_{*personPage_, Text{"Average"}, true},
-  importanceImportant_{*personPage_, Text{"Important"}, false},
-  importanceGroup_{},
-  active_{*personPage_, Text{"Active"}, true},
-  contactLayout_{
-    *contactPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::fit},
-      .alignments = {},
-      .spacing = 0,
-      .padding = 0,
-    }
-  },
-  contact_{*contactPage_, 3},
-  email_{*contactPage_, contact_.left.labels, contact_.left.editors, "Email"},
-  phone_{*contactPage_, contact_.right.labels, contact_.right.editors, "Phone"},
-  mobile_{*contactPage_, contact_.left.labels, contact_.left.editors, "Mobile"},
-  website_{*contactPage_, contact_.right.labels, contact_.right.editors, "Website"},
-  organization_{*contactPage_, contact_.left.labels, contact_.left.editors, "Company"},
-  jobTitle_{*contactPage_, contact_.right.labels, contact_.right.editors, "Job title"},
-  addressLayout_{
-    *addressPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::fit},
-      .alignments = {},
-      .spacing = 0,
-      .padding = 0,
-    }
-  },
-  address_{*addressPage_, 3},
-  addressLine1_{*addressPage_, address_.left.labels, address_.left.editors, "Street"},
-  addressLine2_{*addressPage_, address_.right.labels, address_.right.editors, "Apt / unit"},
-  city_{*addressPage_, address_.left.labels, address_.left.editors, "City"},
-  region_{*addressPage_, address_.right.labels, address_.right.editors, "Region"},
-  postalCode_{*addressPage_, address_.left.labels, address_.left.editors, "Post code"},
-  country_{*addressPage_, address_.right.labels, address_.right.editors, "Country", {
-    Text{"United States"},
-    Text{"Canada"},
-    Text{"United Kingdom"},
-    Text{"Australia"},
-    Text{"New Zealand"},
-    Text{"France"},
-    Text{"Germany"},
-    Text{"India"},
-    Text{"Japan"},
-    Text{"Other"},
-  }},
-  notesLayout_{
-    *notesPage_, RectangleDefault,
-    BoxLayout{
-      .weights = {},
-      .sizes = {LayoutSize::stretch},
-      .alignments = {},
-      .spacing = 0,
-      .padding = 0,
-    }
-  },
-  notes_{notesLayout_, 1, true},
-  notesField_{*notesPage_, notes_.labels, notes_.editors},
+  basicsPage_{&tabs_.add(Text{"Basics"})},
+  inputPage_{&tabs_.add(Text{"Input"})},
+  choicesPage_{&tabs_.add(Text{"Choices"})},
+  dataPage_{&tabs_.add(Text{"Data"})},
+  layoutPage_{&tabs_.add(Text{"Layout"})},
+  menusPage_{&tabs_.add(Text{"Menus"})},
+  basics_{*basicsPage_, log},
+  input_{*inputPage_, log},
+  choices_{*choicesPage_, log},
+  data_{*dataPage_, log},
+  layout_{*layoutPage_, log},
+  menus_{*menusPage_, std::move(log)},
   footer_{
     window_, RectangleDefault,
     BoxLayout{
       .weights = {},
-      .sizes = {LayoutSize::stretch, LayoutSize::fit, LayoutSize::fit},
+      .sizes = {LayoutSize::stretch, LayoutSize::fit},
       .alignments = {},
       .spacing = 1,
-      .padding = 0,
+      .padding = 0
     }
   },
-  hint_{window_, Text{"Tab moves  ·  Ctrl-click marks preferred  ·  Esc cancels", RgbGray4}},
-  ok_{window_, Text{"Save"}},
-  cancel_{window_, Text{"Cancel"}},
-  accept_{[this, done] {done(true, person());}, {Key::Enter}},
-  reject_{[done] {done(false, {});}, {Key::Escape, '\x03'}}
-  // Ctrl-C comes as a key as well, the terminal is in raw mode
+  hint_{window_, Text{"Tab moves · Left/Right tabs · Esc closes", RgbGray4}},
+  close_{window_, Text{"Close"}},
+  closeAction_{[done] {done();}, {Key::Escape, '\x03'}}
   {
-    traitsRow_.add(traitsLabel_);
-    traitsRow_.add(traits_);
-    importanceRow_.add(importanceLabel_);
-    importanceRow_.add(importanceUnimportant_);
-    importanceRow_.add(importanceAverage_);
-    importanceRow_.add(importanceImportant_);
-    importanceRow_.add(active_);
-    importanceGroup_.add(importanceUnimportant_);
-    importanceGroup_.add(importanceAverage_);
-    importanceGroup_.add(importanceImportant_);
-    footer_.add(hint_);
-    footer_.add(ok_);
-    footer_.add(cancel_);
     body_.add(tabs_);
+    footer_.add(hint_);
+    footer_.add(close_);
     body_.add(footer_);
-    personLayout_.add(personal_.layout);
-    personLayout_.add(traitsRow_);
-    personLayout_.add(importanceRow_);
-    contactLayout_.add(contact_.layout);
-    addressLayout_.add(address_.layout);
-    traitsLabel_.verticalAlignment(ContentAlignment::center);
-    // Enter and Escape are actions of the whole window. Line edits leave Enter for the default action; the notes
-    // field consumes it as a newline. The buttons trigger the same actions. The initial focus is the same as before:
-    // the Title field of the first (Personal) page.
-    window_.add(accept_);
-    window_.add(reject_);
-    ok_.add(accept_);
-    cancel_.add(reject_);
-    window_.focus(&title_.input);
+    window_.add(closeAction_);
+    close_.add(closeAction_);
+    tabs_.select(0);
+    window_.focus(&tabs_);
   }
 
-  Dialog(const Dialog &) = delete;
+  ShowcaseWindow(const ShowcaseWindow &) = delete;
 
-  Dialog(Dialog &&) = delete;
+  ShowcaseWindow(ShowcaseWindow &&) = delete;
 
-  auto operator=(const Dialog &) -> Dialog & = delete;
+  auto operator=(const ShowcaseWindow &) -> ShowcaseWindow & = delete;
 
-  auto operator=(Dialog &&) -> Dialog & = delete;
+  auto operator=(ShowcaseWindow &&) -> ShowcaseWindow & = delete;
 
-  ~Dialog() = default;
+  ~ShowcaseWindow() = default;
 
   [[nodiscard]] auto window() -> Window & {return window_;}
-
-  private:
-  [[nodiscard]] auto person() const -> PersonRecord {
-    auto traits{std::vector<std::string>{}};
-    for (const auto &trait: traits_.choices()) {
-      traits.push_back(plain(trait));
-    }
-    auto preferredTraits{std::vector<std::string>{}};
-    for (const auto &trait: traits_.selected()) {
-      preferredTraits.push_back(plain(trait));
-    }
-    return PersonRecord{
-      .title = title_.value(),
-      .firstName = firstName_.value(),
-      .middleName = middleName_.value(),
-      .lastName = lastName_.value(),
-      .birthDate = birthDate_.value(),
-      .gender = gender_.value(),
-      .email = email_.value(),
-      .phone = phone_.value(),
-      .mobile = mobile_.value(),
-      .website = website_.value(),
-      .company = organization_.value(),
-      .jobTitle = jobTitle_.value(),
-      .addressLine1 = addressLine1_.value(),
-      .addressLine2 = addressLine2_.value(),
-      .city = city_.value(),
-      .region = region_.value(),
-      .postalCode = postalCode_.value(),
-      .country = country_.value(),
-      .traits = std::move(traits),
-      .preferredTraits = std::move(preferredTraits),
-      .notes = notesField_.value(),
-      .active = active_.checked(),
-      .importance = importanceUnimportant_.checked()? Importance::unimportant:
-        importanceImportant_.checked()? Importance::important:
-        Importance::average,
-    };
-  }
 
   Window window_;
   VerticalBox body_;
   TabView tabs_;
-  jwezel::ui::ViewPort *personPage_; // weak references to the TabView-owned page hosts
-  jwezel::ui::ViewPort *contactPage_;
-  jwezel::ui::ViewPort *addressPage_;
-  jwezel::ui::ViewPort *notesPage_;
-  VerticalBox personLayout_;
-  FieldPair personal_;
-  ChoiceField title_;
-  TextField firstName_;
-  TextField middleName_;
-  TextField lastName_;
-  TextField birthDate_;
-  ChoiceField gender_;
-  HorizontalBox traitsRow_;
-  Label traitsLabel_;
-  jwezel::ui::ListEditor traits_;
-  HorizontalBox importanceRow_;
-  Label importanceLabel_;
-  RadioButton importanceUnimportant_;
-  RadioButton importanceAverage_;
-  RadioButton importanceImportant_;
-  ButtonGroup importanceGroup_;
-  Checkbox active_; // declared in visual/tab order, right after the importance radio group
-  VerticalBox contactLayout_;
-  FieldPair contact_;
-  TextField email_;
-  TextField phone_;
-  TextField mobile_;
-  TextField website_;
-  TextField organization_;
-  TextField jobTitle_;
-  VerticalBox addressLayout_;
-  FieldPair address_;
-  TextField addressLine1_;
-  TextField addressLine2_;
-  TextField city_;
-  TextField region_;
-  TextField postalCode_;
-  ChoiceField country_;
-  VerticalBox notesLayout_;
-  FieldColumn notes_;
-  NotesField notesField_;
+  ViewPort *basicsPage_;
+  ViewPort *inputPage_;
+  ViewPort *choicesPage_;
+  ViewPort *dataPage_;
+  ViewPort *layoutPage_;
+  ViewPort *menusPage_;
+  BasicsPage basics_;
+  InputPage input_;
+  ChoicesPage choices_;
+  DataPage data_;
+  LayoutPage layout_;
+  MenusPage menus_;
   HorizontalBox footer_;
   Label hint_;
-  Button ok_;
-  Button cancel_;
-  Action accept_; // the default action
-  Action reject_; // the cancel action
+  Button close_;
+  Action closeAction_;
 };
-
-/// Lazy view of the saved contacts. It deliberately implements only `operator[]` to demonstrate the source concept.
-struct ContactSource {
-  const std::vector<PersonRecord> &contacts;
-
-  // The demo caps saved contacts at 127, so i1 (int8_t) can represent the count and every row index.
-  [[nodiscard]] auto size() const -> i1 {return static_cast<i1>(contacts.size());}
-
-  [[nodiscard]] auto operator[](i1 index) const -> Text {
-    return Text{contacts[static_cast<std::size_t>(index)].summary()};
-  }
-};
-
-/// Separate window that showcases a lazy, byte-indexed, multi-selection contact list.
-struct ContactsWindow {
-  using Log = std::function<void(std::string)>;
-  using Done = std::function<void()>;
-
-  ContactsWindow(Ui &ui, const Rectangle &area, std::vector<PersonRecord> &contacts, const Log &log, const Done &done):
-  contacts_{contacts},
-  window_{ui, mainBackground, area, Text{" Saved contacts "}, nullptr, &mainColors},
-  heading_{window_, Rectangle{2, 1, 46, 2}, Text{"Space selects  Drag selects range"}},
-  source_{contacts},
-  list_{window_, Rectangle{2, 2, 46, 10}, jwezel::ui::ListSource{source_}},
-  help_{window_, Rectangle{2, 10, 46, 11}, Text{"Delete removes 0 selected"}},
-  footer_{window_, Rectangle{2, 11, 46, 12}, Text{"Ctrl-drag extends  ·  Esc clears/closes"}},
-  removeSelected_{[this, log] {remove(log);}, {Key::Delete}},
-  close_{[done] {done();}, {Key::Escape}}
-  {
-    window_.add(removeSelected_);
-    window_.add(close_);
-    list_.onSelection([this, log](const jwezel::ui::Element &, const Event &event) {
-      const auto &selection{event.as<jwezel::ui::SelectionEvent>()};
-      log(std::format(
-        "contacts: {} #{} {}",
-        selection.selected()? "selected": "deselected",
-        selection.index(),
-        plain(selection.item())
-      ));
-      updateHelp();
-      return true;
-    });
-    list_.onActivate([log](const jwezel::ui::Element &, const Event &event) {
-      const auto &activated{event.as<jwezel::ui::ActivateEvent>()};
-      log(std::format("contacts: activated #{} {}", activated.index(), plain(activated.item())));
-      return true;
-    });
-  }
-
-  ContactsWindow(const ContactsWindow &) = delete;
-  ContactsWindow(ContactsWindow &&) = delete;
-  auto operator=(const ContactsWindow &) -> ContactsWindow & = delete;
-  auto operator=(ContactsWindow &&) -> ContactsWindow & = delete;
-
-  private:
-  void updateHelp() {
-    help_.content(Text{std::format("Delete removes {} selected", list_.selection().size())});
-  }
-
-  void remove(const Log &log) {
-    std::vector<i1> indices;
-    for (const auto index: list_.selection()) {
-      indices.push_back(index);
-    }
-    if (indices.empty()) {
-      return;
-    }
-    list_.clearSelection();
-    for (auto index = indices.rbegin(); index != indices.rend(); ++index) {
-      contacts_.erase(contacts_.begin() + *index);
-    }
-    list_.refresh();
-    updateHelp();
-    log(std::format("contacts: removed {}", indices.size()));
-  }
-
-  std::vector<PersonRecord> &contacts_;
-  Window window_;
-  Label heading_;
-  ContactSource source_;
-  ListBox<i1> list_;
-  Label help_;
-  Label footer_;
-  Action removeSelected_;
-  Action close_;
-};
-
 //~Notice~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 /// A small modal message, used by the Help menu for its keys and its About box.
@@ -841,8 +1008,7 @@ struct Demo {
     ui_, mainBackground, Rectangle{margin, 1, static_cast<Dim>(margin + width), static_cast<Dim>(1 + height)},
     Text{" jwezel UI demo "}, nullptr, &mainColors, &demoStyle
   },
-  openDialog_{[this] {openDialog();}, {'\x0e'}}, // Ctrl-N
-  openContacts_{[this] {openContacts();}, {'\x0f'}}, // Ctrl-O
+  openShowcase_{[this] {openShowcase();}, {'\x0e'}}, // Ctrl-N
   toggleColorsAction_{[this] {toggleColors();}, {'\x14'}}, // Ctrl-T
   exit_{[this] {quit();}, {'\x11'}}, // Ctrl-Q
   quit_{[this] {quit();}, {'\x03'}}, // Ctrl-C comes as a key, the terminal is in raw mode
@@ -852,10 +1018,11 @@ struct Demo {
         Text{" Keys "},
         Text{
           "Tab moves the focus\n"
+          "Ctrl-N opens the widget showcase\n"
           "Space or Down opens a menu\n"
           "Alt+F, Alt+V, Alt+H open a menu\n"
           "F10 focuses the menu bar\n"
-          "Esc closes popups and dialogs\n"
+          "Esc closes popups and windows\n"
           "Menu items work by their shown shortcut\n"
           "Ctrl-C quits"
         }
@@ -871,18 +1038,10 @@ struct Demo {
       );
     }
   },
-  contactsMenu_{
-    window_, Rectangle{2, 1, 12, 2},
-    std::vector<MenuItem>{
-      {Text{"Open list..."}, &openContacts_},
-      {Text{"New person..."}, &openDialog_}
-    }
-  },
   fileMenu_{
     window_, Rectangle{2, 1, 10, 2},
     std::vector<MenuItem>{
-      {Text{"New person..."}, &openDialog_},
-      MenuItem::withSubmenu(Text{"Contacts"}, contactsMenu_),
+      {Text{"Widget showcase..."}, &openShowcase_},
       MenuItem::rule(),
       {Text{"Exit"}, &exit_}
     }
@@ -907,10 +1066,9 @@ struct Demo {
   },
   eventsLabel_{window_, Rectangle{2, 11, 62, 12}, Text{"Events"}},
   events_{window_, Rectangle{2, 12, 62, 17}, Text{}},
-  hint_{window_, Rectangle{2, 18, 62, 19}, Text{"Tab: next  Alt+F/V/H: menus  Esc: close  Ctrl-C: quit"}}
+  hint_{window_, Rectangle{2, 18, 62, 19}, Text{"Tab: next  Ctrl-N: showcase  Alt+F/V/H: menus  Esc: close"}}
   {
     window_.add(quit_); // Tab and Shift-Tab go from the menu to the notes and back, without anybody saying so
-    contactsMenu_.focusPolicy(FocusPolicy::none); // a submenu is opened by its parent, never on its own
     window_.focus(&fileMenu_);
     fileMenu_.caption(Text{"File"}); // a menu shows what it is called, not what was chosen from it
     viewMenu_.caption(Text{"View"});
@@ -983,69 +1141,39 @@ struct Demo {
     log("notice: opened");
   }
 
-  void openDialog() {
-    if (dialog_) {
-      log("dialog: already open");
+  void openShowcase() {
+    if (showcase_) {
+      log("showcase: already open");
       return;
     }
     const auto area{window_.area()};
     const Vector position{
-      static_cast<Dim>(area.x1() + (width - Dialog::width) / 2),
-      std::max(Dim{0}, static_cast<Dim>(area.y1() + (height - Dialog::height) / 2))
+      static_cast<Dim>(area.x1() + (width - ShowcaseWindow::width) / 2),
+      std::max(Dim{0}, static_cast<Dim>(area.y1() + (height - ShowcaseWindow::height) / 2))
     };
-    // Modal windows take the input exclusively while they are open
-    dialog_.emplace(
-      ui_, position, colored_? &dialogColors: nullptr, &demoStyle,
-      [this](bool accepted, const PersonRecord &person) {
-        if (accepted) {
-          if (contacts_.size() < 127) {
-            contacts_.push_back(person);
-            log(std::format("saved: {}", person.summary()));
-          } else {
-            log("contacts: limit reached (127)");
-          }
-        } else {
-          log("contact: cancelled");
-        }
-        ui_.post([this] {
-          dialog_.reset();
-          terminal_.focus(&window_);
-        });
-      }
-    );
-    dialog_->window().modal(true);
-    log("dialog: opened");
-  }
-
-  void openContacts() {
-    if (contactsWindow_) {
-      log("contacts: already open");
-      return;
-    }
-    const auto size{terminal_.display().size()};
-    const auto width{std::min(Dim{50}, static_cast<Dim>(size.x() - 2))};
-    const auto height{std::min(Dim{14}, static_cast<Dim>(size.y() - 2))};
-    const auto x{static_cast<Dim>((size.x() - width) / 2)};
-    const auto y{static_cast<Dim>((size.y() - height) / 2)};
-    contactsWindow_.emplace(
-      ui_, Rectangle{x, y, static_cast<Dim>(x + width), static_cast<Dim>(y + height)}, contacts_,
+    showcase_.emplace(
+      ui_,
+      position,
+      colored_? &dialogColors: nullptr,
+      &demoStyle,
       [this](std::string message) {log(message);},
       [this] {
         ui_.post([this] {
-          contactsWindow_.reset();
+          showcase_.reset();
           terminal_.focus(&window_);
         });
       }
     );
-    log(std::format("contacts: opened ({} saved)", contacts_.size()));
+    showcase_->window().modal(true);
+    log("showcase: opened");
   }
 
   void toggleColors() {
     colored_ = not colored_;
     viewMenu_.checked(0, colored_);
     window_.colors(colored_? &mainColors: nullptr);
-    if (dialog_) {
-      dialog_->window().colors(colored_? &dialogColors: nullptr);
+    if (showcase_) {
+      showcase_->window().colors(colored_? &dialogColors: nullptr);
     }
     log(colored_? "colors: demo theme": "colors: default style");
   }
@@ -1053,14 +1181,12 @@ struct Demo {
   Terminal &terminal_;
   Ui ui_;
   Window window_;
-  Action openDialog_;
-  Action openContacts_;
+  Action openShowcase_;
   Action toggleColorsAction_;
   Action exit_;
   Action quit_;
   Action keysAction_;
   Action aboutAction_;
-  Menu contactsMenu_;
   Menu fileMenu_;
   Menu viewMenu_;
   Menu helpMenu_;
@@ -1072,10 +1198,8 @@ struct Demo {
   Label events_;
   Label hint_;
   std::deque<std::string> lines_;
-  std::vector<PersonRecord> contacts_;
   bool colored_{true};
-  std::optional<Dialog> dialog_; // last: destroyed first
-  std::optional<ContactsWindow> contactsWindow_;
+  std::optional<ShowcaseWindow> showcase_; // last: destroyed first
   std::optional<Notice> notice_;
 };
 
@@ -1097,7 +1221,7 @@ auto main(int argc, char *argv[]) -> int {
     };
     terminal.display().mouseMode(jwezel::Display::MouseMode::anything);
     const auto needed{
-      Vector{Demo::width + 2 * Demo::margin, std::max(static_cast<Dim>(Demo::height + 2), Dialog::height)}
+      Vector{Demo::width + 2 * Demo::margin, std::max(static_cast<Dim>(Demo::height + 2), ShowcaseWindow::height)}
     };
     if (terminal.display().maxSize().x() < needed.x() or terminal.display().maxSize().y() < needed.y()) {
       throw std::runtime_error(std::format("The terminal needs to be at least {} x {}", needed.x(), needed.y()));

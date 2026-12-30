@@ -62,8 +62,8 @@ A label can be linked with `label.buddy(widget)`. The link is non-owning, so the
 label and buddy are in separate boxes with the same orientation, the label's preferred size follows the buddy along
 the boxes' main axis. Two vertical boxes can therefore form parallel label and editor columns with matching row
 heights; each field still belongs to the column layout that places it. `UiStyle::labelSuffix` adds the same suffix to
-buddy labels only, so applications can set punctuation once without changing standalone labels. The expanded person
-form in `examples/demo/demo.cc` uses this pattern.
+buddy labels only, so applications can set punctuation once without changing standalone labels. The Input page of the
+widget showcase in `examples/demo/demo.cc` uses this pattern.
 
 ## Text, cells, and documents
 

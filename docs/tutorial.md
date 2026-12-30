@@ -184,8 +184,7 @@ Widgets edit and display input; they are not the application's data model. Read 
 `TextArea` with a `TextBuffer` for multi-line documents. Copy values into your own record type when the application
 accepts them. This keeps validation, persistence, and domain behavior independent of rendering.
 
-For a larger working example, build `demo` and run `./build/demo`. It includes an action-backed menu bar, a lazy contact
-list with a deliberately narrow index type, a detailed person-and-address dialog, a text area, focus traversal, and an
-event log.
+For a larger working example, build `demo` and run `./build/demo`. It includes an action-backed menu bar, a tabbed
+widget showcase covering widgets and layouts by category, a text area, focus traversal, and an event log.
 
 \example quick_start.cc

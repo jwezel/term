@@ -15,5 +15,5 @@ container must outlive the editor. Its list is a `ListBox`, so it shows a scroll
 rows.
 
 `onChange()` reports user-driven selection or choice changes through [`ListEditorEvent`](\ref
-jwezel::ui::ListEditorEvent). Direct calls to the three choice-editing methods are silent. The address dialog in
-`examples/demo/demo.cc` demonstrates using selected values as a contact's traits.
+jwezel::ui::ListEditorEvent). Direct calls to the three choice-editing methods are silent. The Choices page of the
+widget showcase in `examples/demo/demo.cc` demonstrates the editor.
