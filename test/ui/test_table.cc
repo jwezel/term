@@ -278,6 +278,7 @@ TEST_CASE("Table") {
     };
     table.rowFormat({{1, &flag}});
     table.select(-1);
+    CHECK_EQ(jwezel::ui::defaultColorStyle()[jwezel::ui::tableHeaderRole].attr, jwezel::bold);
     const auto &display{term.display().text()};
     const auto headerLine{std::string{display[Rectangle{0, 0, 20, 1}]}};
     CHECK_NE(headerLine.find("Who"), std::string::npos);

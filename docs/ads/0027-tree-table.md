@@ -50,9 +50,10 @@ behavior (for example a default `Checkbox`): it is not given a text outline, and
 outline is not a click hotspot either; clicking that cell selects the row through the base table. A boolean column
 in another position is unaffected. More generally, the outline exists only when column 0 renders cell text: default
 text columns and `Label`/`TextInput` formats render it, while a format widget that replaces text rendering (such as
-a `Checkbox`) suppresses both the visible outline and its click hotspot. A `TextInput` format receives the outline
-as editable document text. Because automatic first-column width follows the visible rows, collapsing a branch can
-change the first-column width unless explicit widths are supplied. Because visible-row indices shift when branches
+a `Checkbox`) suppresses both the visible outline and its click hotspot. A `TextInput` format receives the decorated
+text as its document contents; like other table format widgets it is non-focusable. Because automatic first-column
+width follows the visible rows, collapsing a branch can change the first-column width unless explicit widths are
+supplied. Because visible-row indices shift when branches
 fold, `TreeTable` maps through stable node ids: `visibleNode()`, `visibleIndex()`, and `currentNode()`. Collapsing
 an ancestor of the current row moves the current row to the collapsed ancestor; expanding preserves the current
 node. Programmatic `collapse()`, `expand()`, and `toggle()` are silent; user changes in `handleKey()`/

@@ -44,8 +44,9 @@ column without a format widget use an owned `Checkbox` widget, while a `TableRow
 rows: header cells are column labels painted as text. Column widths and row/header heights auto-size to the maximum
 cell size across the header and bounded row scan (including format widgets' preferred sizes); explicit `widths`,
 `rowHeight()`, and `headerHeight()` override the automatic sizes. Header rows are styled after the delegate overlay
-with the `table.header` color role; the default style makes them bold, and a custom style can set foreground,
-background, and attributes without replacing the table background. Because the delegate ViewPort is a `SurfaceHost`,
+with the `table.header` color role; the default style makes them bold, and a custom style can set the header band's
+foreground, background, and attributes (an explicit background replaces the table background on the header band).
+The `list`/`list.focus` roles do not replace the table background. Because the delegate ViewPort is a `SurfaceHost`,
 custom delegates can use widget columns (`Label`, etc.) and nested vertical/horizontal `Box` layouts; those widgets
 are still `Surface::Element`s on the delegate Surface and remain offscreen/non-focusable.
 

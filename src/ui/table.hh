@@ -37,9 +37,9 @@ auto tableColumnCount(const TableSource<Index> &source, const TableRow &headers,
 /// corner of each row. Columns are `jwezel::Surface::Element`s on the delegate surface; default columns are one-line
 /// text elements sized to the widest scanned cell or header. The table provides current-row selection, scrolling,
 /// keyboard and mouse navigation, and a vertical scrollbar on body-row overflow. Its explicit or inherited background
-/// covers the whole widget, including empty space; color roles contribute foreground and attributes without replacing
-/// that background. Header rows are painted as text, without row-format widgets, and use the default `table.header`
-/// color role to stand out from body rows.
+/// covers the whole widget, including empty space; the `list`/`list.focus` color roles contribute foreground and
+/// attributes without replacing that background. Header rows are painted as text, without row-format widgets, and use
+/// the `table.header` color role (which may set the header band's own background) to stand out from body rows.
 ///
 /// @tparam     Index  The index type, which is the one the source reports from `size()`
 template<std::signed_integral Index = TableIndex>

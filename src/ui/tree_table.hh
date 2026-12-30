@@ -216,7 +216,7 @@ struct TreeTable: Table<Index> {
     }
     const auto preferred{currentNode()};
     collapsed_.erase(node);
-    rebuild(preferred, preferred >= 0? node: static_cast<Index>(-1));
+    rebuild(preferred, static_cast<Index>(-1));
     return true;
   }
 

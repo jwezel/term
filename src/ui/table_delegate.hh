@@ -185,7 +185,12 @@ struct TableDelegate {
   virtual void drawRow(const TableRow &row, const std::vector<Dim> &widths, Dim height);
 
   /// Draw cells into the default TextElement columns or format widget columns
-  void drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height, bool formatted);
+  ///
+  /// @param[in]  cells      The cells to draw
+  /// @param[in]  widths     Optional column widths; the delegate's widths are used when empty
+  /// @param[in]  height     The row height
+  /// @param[in]  formatted  Whether row-format widgets apply; headers pass false
+  void drawCells(const TableRow &cells, const std::vector<Dim> &widths, Dim height, bool formatted = true);
 
   /// Get the staging view port host for derived delegates constructing column widgets
   [[nodiscard]] auto rowHost() -> SurfaceHost & {return viewport_;}

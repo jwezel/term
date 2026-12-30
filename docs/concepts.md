@@ -165,8 +165,8 @@ remain `Surface::Element`s on the delegate surface. The table keeps current-row 
 and a vertical scrollbar on body-row overflow; `Table` never derives from `Container`. It paints its explicit or
 inherited background across the whole widget, including empty space, while the list color roles contribute
 foreground and attributes without replacing that background. Header cells are painted as text without row-format
-widgets and use the `table.header` color role (bold in the default style) so column labels stand out from body
-rows.
+widgets and use the `table.header` color role (bold in the default style; it may also set the header band's
+background) so column labels stand out from body rows.
 `TableSource{source}` adapts by reference; `TableSource{rows}` is a non-owning vector view (an rvalue vector is
 owned), `TableSource<Index>::owned(rows)` copies an lvalue vector, and `TableSource{size, row}` wraps a function pair.
 
