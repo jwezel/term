@@ -102,22 +102,26 @@ concept TableSourceLike =
 
 /// Copy a row-like object into a table row
 template<TableRowLike R>
-auto toTableRow(const R &row) -> TableRow {
-  TableRow result;
-  if constexpr (IndexedTableRowLike<R>) {
+auto toTableRow(R &&row) -> TableRow {
+  if constexpr (std::same_as<std::remove_cvref_t<R>, TableRow>) {
+    return std::forward<R>(row);
+  } else if constexpr (IndexedTableRowLike<R>) {
+    TableRow result;
     result.reserve(static_cast<std::size_t>(row.size()));
     for (std::size_t index = 0; index < static_cast<std::size_t>(row.size()); ++index) {
       result.push_back(tableCellValue(row[index]));
     }
+    return result;
   } else {
+    TableRow result;
     std::apply(
       [&result](const auto &...cells) {
         (result.push_back(tableCellValue(cells)), ...);
       },
       row
     );
+    return result;
   }
-  return result;
 }
 
 /// Get a cell from a row, returning an empty text cell for a missing cell
@@ -132,9 +136,6 @@ auto toTableRow(const R &row) -> TableRow {
 [[nodiscard]] inline auto tableCell(const TableRow &row, Dim column) -> Text {
   return tableRowCell(row, column).text();
 }
-
-template<std::signed_integral Index>
-struct TableSourceInterface;
 
 /// A table source as a value: the two functions a table needs, owned by the widget
 ///
@@ -157,11 +158,19 @@ class TableSource {
 
   /// Create TableSource from size and row functions
   ///
+  /// The row function may return any table row-like value; it is converted to a `TableRow`.
+  ///
   /// @param[in]  size  The function that reports the number of rows
   /// @param[in]  row   The function that returns one row
-  TableSource(SizeFunction size, RowFunction row):
-  size_{std::move(size)},
-  row_{std::move(row)}
+  template<class Size, class Row>
+    requires std::signed_integral<std::invoke_result_t<Size>> and
+             std::same_as<std::invoke_result_t<Size>, Index> and
+             requires(Row row, Index index) {
+               { row(index) } -> TableRowLike;
+             }
+  TableSource(Size size, Row row):
+  size_{[size = std::move(size)] { return size(); }},
+  row_{[row = std::move(row)](Index index) { return toTableRow(row(index)); }}
   {}
 
   /// Create a non-owning source view of a vector of rows
@@ -170,21 +179,15 @@ class TableSource {
   ///
   /// @param[in]  rows  The rows
   explicit TableSource(const std::vector<TableRow> &rows):
-  size_{[&rows] { return toListIndex<Index>(rows.size()); }},
-  row_{[&rows](Index index) { return rows[static_cast<std::size_t>(index)]; }}
+  TableSource{source_detail::vectorViewFunctions<TableRow, Index>(rows)}
   {}
 
   /// Create a source that owns a vector of rows
   ///
   /// @param[in]  rows  The rows
   explicit TableSource(std::vector<TableRow> &&rows):
-  size_{},
-  row_{}
-  {
-    auto owner{std::make_shared<const std::vector<TableRow>>(std::move(rows))};
-    size_ = [owner] { return toListIndex<Index>(owner->size()); };
-    row_ = [owner](Index index) { return (*owner)[static_cast<std::size_t>(index)]; };
-  }
+  TableSource{source_detail::ownedVectorFunctions<TableRow, Index>(std::move(rows))}
+  {}
 
   /// Create a source that owns a copy of a vector of rows
   ///
@@ -205,16 +208,6 @@ class TableSource {
   row_{[&source](Index index) { return toTableRow(source.row(index)); }}
   {}
 
-  /// Adapt a virtual table source
-  ///
-  /// The source must outlive the table.
-  ///
-  /// @param[in]  source  The source
-  explicit TableSource(TableSourceInterface<Index> &source):
-  size_{[&source] { return source.size(); }},
-  row_{[&source](Index index) { return source.row(index); }}
-  {}
-
   /// Get the number of rows
   [[nodiscard]] auto size() const -> Index {
     return size_? size_(): Index{0};
@@ -233,6 +226,14 @@ class TableSource {
   }
 
   private:
+  /// Create a source from a function pair
+  ///
+  /// @param[in]  functions  The size and row functions
+  explicit TableSource(std::pair<SizeFunction, RowFunction> functions):
+  size_{std::move(functions.first)},
+  row_{std::move(functions.second)}
+  {}
+
   SizeFunction size_;
   RowFunction row_;
 };
@@ -261,10 +262,6 @@ TableSource(const std::vector<TableRow> &) -> TableSource<TableIndex>;
 
 /// Deduce the default index type for an owning vector source
 TableSource(std::vector<TableRow> &&) -> TableSource<TableIndex>;
-
-/// Deduce the index type of a virtual table source
-template<std::signed_integral Index>
-TableSource(TableSourceInterface<Index> &) -> TableSource<Index>;
 
 /// Deduce the index type of a size and row function pair
 template<class Size, class Row>

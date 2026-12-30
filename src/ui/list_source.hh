@@ -71,9 +71,34 @@ auto toListIndex(std::size_t value) -> Index {
   return static_cast<Index>(value);
 }
 
-/// Virtual list source interface
-template<std::signed_integral Index>
-struct ListSourceInterface;
+/// @cond
+namespace source_detail {
+
+template<class Value, std::signed_integral Index>
+auto vectorViewFunctions(const std::vector<Value> &items)
+  -> std::pair<std::function<Index()>, std::function<Value(Index)>> {
+  return {
+    std::function<Index()>{[&items] { return toListIndex<Index>(items.size()); }},
+    std::function<Value(Index)>{
+      [&items](Index index) { return items[static_cast<std::size_t>(index)]; }
+    }
+  };
+}
+
+template<class Value, std::signed_integral Index>
+auto ownedVectorFunctions(std::vector<Value> items)
+  -> std::pair<std::function<Index()>, std::function<Value(Index)>> {
+  auto owner{std::make_shared<const std::vector<Value>>(std::move(items))};
+  return {
+    std::function<Index()>{[owner] { return toListIndex<Index>(owner->size()); }},
+    std::function<Value(Index)>{
+      [owner](Index index) { return (*owner)[static_cast<std::size_t>(index)]; }
+    }
+  };
+}
+
+} // namespace source_detail
+/// @endcond
 
 /// A list source as a value: the two functions a list needs, owned by the widget
 ///
@@ -112,24 +137,16 @@ class ListSource {
   ///
   /// @param[in]  items  The items
   explicit ListSource(const std::vector<Text> &items):
-  size_{[&items] { return toListIndex<Index>(items.size()); }},
-  item_{[&items](Index index) { return items[static_cast<std::size_t>(index)]; }}
+  ListSource{source_detail::vectorViewFunctions<Text, Index>(items)}
   {}
 
-  ///
   /// Create a source that owns a vector of items
   ///
   /// @param[in]  items  The items
   explicit ListSource(std::vector<Text> &&items):
-  size_{},
-  item_{}
-  {
-    auto owner{std::make_shared<const std::vector<Text>>(std::move(items))};
-    size_ = [owner] { return toListIndex<Index>(owner->size()); };
-    item_ = [owner](Index index) { return (*owner)[static_cast<std::size_t>(index)]; };
-  }
+  ListSource{source_detail::ownedVectorFunctions<Text, Index>(std::move(items))}
+  {}
 
-  ///
   /// Create a source that owns a copy of a vector of items
   ///
   /// @param[in]  items  The items
@@ -137,7 +154,6 @@ class ListSource {
     return ListSource{std::move(items)};
   }
 
-  ///
   /// Adapt a duck-typed source
   ///
   /// The source must outlive the list. Its `size()` return type must match the index type.
@@ -148,17 +164,6 @@ class ListSource {
   explicit ListSource(const S &source):
   size_{[&source] { return source.size(); }},
   item_{[&source](Index index) { return sourceItem(source, index); }}
-  {}
-
-  ///
-  /// Adapt a virtual list source
-  ///
-  /// The source must outlive the list.
-  ///
-  /// @param[in]  source  The source
-  explicit ListSource(ListSourceInterface<Index> &source):
-  size_{[&source] { return source.size(); }},
-  item_{[&source](Index index) { return source.item(index); }}
   {}
 
   ///
@@ -182,6 +187,14 @@ class ListSource {
   }
 
   private:
+  /// Create a source from a function pair
+  ///
+  /// @param[in]  functions  The size and item functions
+  explicit ListSource(std::pair<SizeFunction, ItemFunction> functions):
+  size_{std::move(functions.first)},
+  item_{std::move(functions.second)}
+  {}
+
   SizeFunction size_;
   ItemFunction item_;
 };
@@ -211,10 +224,6 @@ ListSource(const std::vector<Text> &) -> ListSource<ListIndex>;
 
 /// Deduce the default index type for an owning vector source
 ListSource(std::vector<Text> &&) -> ListSource<ListIndex>;
-
-/// Deduce the index type of a virtual list source
-template<std::signed_integral Index>
-ListSource(ListSourceInterface<Index> &) -> ListSource<Index>;
 
 /// Deduce the index type of a size and item function pair
 template<class Size, class Item>

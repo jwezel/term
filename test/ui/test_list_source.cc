@@ -64,7 +64,7 @@ TEST_CASE("List source adapters") {
     CHECK_EQ(std::string(ListSource{both}[0]), "item wins\n");
   }
   SUBCASE("The interface adapter keeps a weak reference") {
-    VirtualSource source;
+    const VirtualSource source;
     const auto adapted{ListSource{source}};
     CHECK_EQ(adapted.size(), 1);
     CHECK_EQ(std::string(adapted[0]), "virtual\n");

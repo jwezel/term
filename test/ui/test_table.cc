@@ -116,7 +116,8 @@ TEST_CASE("Table") {
       }
     };
     InterfaceSource interface;
-    auto virtualized{jwezel::ui::TableSource{interface}};
+    const jwezel::ui::TableSourceInterface<i2> &constInterface{interface};
+    auto virtualized{jwezel::ui::TableSource{constInterface}};
     CHECK_EQ(virtualized.size(), i2{1});
     CHECK(virtualized.row(0) == (jwezel::ui::TableRow{Text{"C"}, Text{"3"}}));
 
@@ -126,6 +127,17 @@ TEST_CASE("Table") {
     }};
     CHECK_EQ(functions.size(), i1{1});
     CHECK(functions.row(0) == (jwezel::ui::TableRow{Text{"D"}}));
+
+    auto tupleFunctions{jwezel::ui::TableSource{
+      [] { return i1{1}; },
+      [](i1) { return std::tuple<int, bool>{7, true}; }
+    }};
+    CHECK_EQ(tupleFunctions.size(), i1{1});
+    const auto tupleRow{tupleFunctions.row(0)};
+    CHECK_EQ(tupleRow.size(), 2u);
+    CHECK_EQ(tableCell(tupleRow, 0), Text{"7"});
+    CHECK(tupleRow[1].isBool());
+    CHECK_EQ(tupleRow[1].boolean(), true);
 
     struct TypedSource {
       [[nodiscard]] auto size() const -> i2 {return 2;}

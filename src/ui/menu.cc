@@ -140,10 +140,7 @@ auto Menu::preferredSize() -> Vector {
 }
 
 auto Menu::popupItems() -> ListSource<ListIndex> {
-  return ListSource<ListIndex>{
-    [this] {return static_cast<ListIndex>(rows_.size());},
-    [this](ListIndex index) {return rows_[static_cast<std::size_t>(index)];}
-  };
+  return ListSource<ListIndex>{rows_};
 }
 
 auto Menu::popupItemEnabled(ListIndex index) const -> bool {
