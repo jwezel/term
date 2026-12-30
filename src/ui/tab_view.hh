@@ -78,7 +78,7 @@ struct TabView: Widget, FocusScope {
   /// extent (including explicit widget bounds, so fit and aligned layouts leave room for the page)
   [[nodiscard]] auto preferredSize() -> Vector override;
   void move(const Rectangle &area) override;
-  /// Whether the position shows on the selected page through the owner widget
+  /// Whether the given position lies on the selected page and is shown by the owner widget
   [[nodiscard]] auto shows(const Vector &position, const Surface::Element *owner) const -> bool override;
   /// Propagate restyling to every page widget and repaint the tab view
   void restyle() override;
@@ -142,17 +142,6 @@ struct TabView: Widget, FocusScope {
   [[nodiscard]] auto page(Dim index) const -> const Page &;
   [[nodiscard]] auto selectedViewPort() -> ViewPort &;
   [[nodiscard]] auto selectedViewPort() const -> const ViewPort &;
-
-  struct PageUpdateGuard {
-    explicit PageUpdateGuard(bool &suppressed): suppressed_{suppressed}, previous_{suppressed} {
-      suppressed_ = true;
-    }
-    ~PageUpdateGuard() {
-      suppressed_ = previous_;
-    }
-    bool &suppressed_;
-    bool previous_;
-  };
 
   StagingDevice stagingDevice_;
   jwezel::Surface stagingSurface_{&stagingDevice_};

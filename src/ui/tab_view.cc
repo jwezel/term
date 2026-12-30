@@ -21,6 +21,19 @@ auto tabPageArea(const Rectangle &bounds) -> Rectangle {
   return Rectangle{bounds.x1(), toDim(bounds.y1() + 1), bounds.x2(), bounds.y2()};
 }
 
+struct PageUpdateGuard {
+  explicit PageUpdateGuard(bool &suppressed): suppressed_{suppressed}, previous_{suppressed} {
+    suppressed_ = true;
+  }
+  PageUpdateGuard(const PageUpdateGuard &) = delete;
+  auto operator=(const PageUpdateGuard &) -> PageUpdateGuard & = delete;
+  ~PageUpdateGuard() {
+    suppressed_ = previous_;
+  }
+  bool &suppressed_;
+  bool previous_;
+};
+
 auto makeButtonEvent(const MouseButtonEvent &source, const Vector &position) -> Event {
   return Event{
     new MouseButtonEvent{source.button(), source.modifiers(), position, source.action()}
