@@ -5,6 +5,9 @@ build
 packages/
 release
 .hermes/**
+subprojects/packagecache/
+subprojects/reflect-cpp-*/
+subprojects/.wraplock
 .mypy/
 .in
 .out

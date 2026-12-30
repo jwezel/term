@@ -189,6 +189,14 @@ struct BoxDecoration: Decoration {
   /// Set the number of spaces on each side of the title
   void titlePadding(Dim padding);
 
+  /// Get the border style in a state
+  [[nodiscard]] auto border(DecorationState state) const -> const BorderStyle & {
+    return borders_[static_cast<std::size_t>(state)];
+  }
+
+  /// Get where the title is in the top line
+  [[nodiscard]] auto titleAlignment() const -> Alignment {return titleAlignment_;}
+
   [[nodiscard]] auto draw(
     const Vector &size,
     DecorationState state,

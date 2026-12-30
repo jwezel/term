@@ -44,6 +44,9 @@ sources = [
   'src/ui/radio_button.cc',
   'src/ui/root.cc',
   'src/ui/scroll_bar.cc',
+  'src/ui/style_data.cc',
+  'src/ui/style_json.cc',
+  'src/ui/style_sheet.cc',
   'src/ui/tab_view.cc',
   'src/ui/table_delegate.cc',
   'src/ui/table.cc',
@@ -102,6 +105,9 @@ headers = [
   'src/ui/root.hh',
   'src/ui/scroll_bar.hh',
   'src/ui/selection.hh',
+  'src/ui/style_data.hh',
+  'src/ui/style_json.hh',
+  'src/ui/style_sheet.hh',
   'src/ui/surface_host.hh',
   'src/ui/tab_view.hh',
   'src/ui/table.hh',
@@ -138,6 +144,20 @@ lib_dep = [
   # dependency('tl-optional'),
 ]
 
+reflectcpp_dep = dependency('reflectcpp', method: 'cmake', required: false)
+if not reflectcpp_dep.found()
+  cmake = import('cmake')
+  reflectcpp_options = cmake.subproject_options()
+  reflectcpp_options.add_cmake_defines({'CMAKE_POSITION_INDEPENDENT_CODE': 'ON'})
+  reflectcpp_proj = cmake.subproject('reflect-cpp-0.27.1', options: reflectcpp_options)
+  reflectcpp_dep = reflectcpp_proj.dependency('reflectcpp')
+endif
+if not reflectcpp_dep.found()
+  error('reflect-cpp is required')
+endif
+
+lib_dep += [reflectcpp_dep]
+
 shlib = shared_library(
   'term',
   sources,
@@ -166,6 +186,7 @@ test_exe = executable(
   'test/ext_ui/test_list_editor.cc',
   'test/ui/test_list_source.cc',
   'test/ui/test_style.cc',
+  'test/ui/test_style_serialization.cc',
   'test/ui/test_scroll_bar.cc',
   'test/ui/test_text_buffer.cc',
   'test/ui/test_ui.cc',
@@ -246,6 +267,7 @@ if doxygen.found()
     'docs/ads/0025-tab-view-focus-scope.md',
     'docs/ads/0026-table-widget.md',
     'docs/ads/0027-tree-table.md',
+    'docs/ads/0028-style-serialization.md',
   ]
   page_inputs = []
   foreach page : doc_pages
@@ -299,6 +321,7 @@ if doxygen.found()
     'docs/ads/0025-tab-view-focus-scope.md',
     'docs/ads/0026-table-widget.md',
     'docs/ads/0027-tree-table.md',
+    'docs/ads/0028-style-serialization.md',
     'examples/quick_start/quick_start.cc',
     'docs/images/quick_start.png'
   )
@@ -317,7 +340,8 @@ endif
 # Make this library usable as a Meson subproject.
 term_dep = declare_dependency(
   include_directories: include_directories('.'),
-  link_with: shlib
+  link_with: shlib,
+  dependencies: [reflectcpp_dep]
 )
 
 # Make this library usable from the system's

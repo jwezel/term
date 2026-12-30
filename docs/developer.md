@@ -15,6 +15,10 @@ The project also provides `quick_start`, `ex1`, and `demo` executables. If Doxyg
 and API reference with `ninja -C build docs`; the generated HTML is under `build/html/`. The docs target is optional
 when Doxygen is unavailable.
 
+Style sheet serialization uses reflect-cpp `v0.27.1`. Meson uses a system CMake package when available and otherwise
+fetches the pinned source through `subprojects/reflectcpp.wrap`; the CMake subproject is built with
+position-independent code because `libterm` is shared.
+
 Keep a release build separate from the development build when validating changes:
 
 ```sh

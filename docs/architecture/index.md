@@ -59,6 +59,17 @@ the parent keeps the input and forwards it to the open child. The keyboard decod
 by a letter into `Key::AltA` through `Key::AltZ`, so Alt+letter accelerators work through the ordinary `Action`
 shortcut mechanism.
 
+## Styles and serialization
+
+`UiStyle` and `ColorStyle` are constexpr views: glyphs use `string_view` and colors use `frozen` constexpr tables.
+`StyleData` (`src/ui/style_data.hh`) owns the same style as JSON-friendly strings, color role data, and a built-in
+decoration descriptor; conversion functions copy between the constexpr views and owned data. `StyleSheet`
+(`src/ui/style_sheet.hh`) owns a `StyleData`, a runtime `ColorRoleMap`, a built-in decoration, and the resulting
+`UiStyle`/`ColorStyle` views; the pimpl keeps view addresses stable across moves. `src/ui/style_json.hh` uses
+reflect-cpp to read and write `StyleData`/`StyleSheet` with strict unknown-field and enum-name checks and default
+fields for sparse sheets. Frozen tables are only converted for writing; loaded roles live in the owned map so no
+`frozen::string` view can dangle. See \ref adr_style_serialization.
+
 ## Rendering path
 
 Widgets render `Text` and `Char` cells onto the terminal window's content surface; the `ui::Window`'s frame drawing is

@@ -31,3 +31,4 @@ one when the decision changes; the conceptual chapters describe the resulting de
 - \subpage adr_tab_view
 - \subpage adr_table_widget
 - \subpage adr_tree_table
+- \subpage adr_style_serialization

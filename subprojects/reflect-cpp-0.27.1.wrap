@@ -1,0 +1,5 @@
+[wrap-file]
+directory = reflect-cpp-0.27.1
+source_url = https://github.com/munich-data-engineering/reflect-cpp/archive/refs/tags/v0.27.1.tar.gz
+source_filename = reflect-cpp-0.27.1.tar.gz
+source_hash = c50b221080687b42f852b58e651441d8130107ece17312218e5d31ce081206ea

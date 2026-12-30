@@ -6,6 +6,8 @@
 #include <frozen/unordered_map.h>
 
 #include <cstddef>
+#include <map>
+#include <string>
 #include <string_view>
 
 namespace jwezel::ui {
@@ -30,6 +32,12 @@ namespace jwezel::ui {
 template<std::size_t N>
 using ColorRoles = frozen::unordered_map<frozen::string, CharAttributes, N>;
 
+/// Owned mapping of color roles to attributes
+///
+/// Use this for styles loaded from a serialized style sheet, where role names are runtime strings. The map must
+/// outlive any `ColorStyle` view that refers to it.
+using ColorRoleMap = std::map<std::string, CharAttributes, std::less<>>;
+
 ///
 /// A set of colors by role
 ///
@@ -49,6 +57,16 @@ struct ColorStyle {
   constexpr ColorStyle(const ColorRoles<N> &roles) noexcept: // NOLINT(google-explicit-constructor): a table is a style
   roles_{&roles},
   find_{&findIn<N>}
+  {}
+
+  ///
+  /// Create ColorStyle from an owned role map
+  ///
+  /// @param[in]  roles  The role map, which must outlive the style
+  ///
+  constexpr ColorStyle(const ColorRoleMap &roles) noexcept: // NOLINT(google-explicit-constructor): a table is a style
+  roles_{&roles},
+  find_{&findInMap}
   {}
 
   ///
@@ -75,6 +93,12 @@ struct ColorStyle {
     return found == table.end()? nullptr: &found->second;
   }
 
+  static auto findInMap(const void *roles, std::string_view role) -> const CharAttributes * {
+    const auto &table{*static_cast<const ColorRoleMap *>(roles)};
+    const auto found{table.find(role)};
+    return found == table.end()? nullptr: &found->second;
+  }
+
   const void *roles_;
   const CharAttributes *(*find_)(const void *, std::string_view);
 };
@@ -85,5 +109,8 @@ struct ColorStyle {
 /// All places that take an optional color style resolve a missing one here, which makes this the one place to
 /// change when there is a global style.
 auto defaultColorStyle() -> const ColorStyle &;
+
+/// Get the default color roles as an owned map for serialization and loaded-style defaults
+auto defaultColorRoleMap() -> const ColorRoleMap &;
 
 } // namespace jwezel::ui

@@ -82,4 +82,15 @@ auto defaultColorStyle() -> const ColorStyle & {
   return defaultStyle;
 }
 
+auto defaultColorRoleMap() -> const ColorRoleMap & {
+  static const ColorRoleMap roles{[] {
+    ColorRoleMap map;
+    for (const auto &[name, attributes]: defaultRoles) {
+      map.emplace(std::string{name.data(), name.size()}, attributes);
+    }
+    return map;
+  }()};
+  return roles;
+}
+
 } // namespace jwezel::ui

@@ -78,6 +78,41 @@ Text cells carry their own color and attribute information. Color styles add nam
 and `button.focus`; unspecified parts show through from the underlying cell. A widget's default `InheritBackground`
 uses its host window's background. Passing `jwezel::Space` explicitly instead uses the terminal's default background.
 
+### Style sheets and JSON
+
+`UiStyle` and `ColorStyle` stay constexpr, non-owning views; `StyleData` in `src/ui/style_data.hh` is their owned,
+reflect-cpp-serializable data. `styleData(uiStyle, colorRoles)` converts a constexpr UI style and `ColorRoles` table
+to `StyleData`, and `target = styleSheetFromJson(json)` (`src/ui/style_json.hh`) loads a `StyleSheet` from JSON with
+`rfl::DefaultIfMissing`, `rfl::NoExtraFields`, and `rfl::EnumNamesOnly`. A loaded sheet owns its strings, color role
+map, any built-in decoration, and the `UiStyle`/`ColorStyle` views; pass `&sheet.uiStyle()` and
+`&sheet.colorStyle()` to widgets and keep the sheet alive. `styleSheetToJson`, `loadStyleSheet`, and `saveStyleSheet`
+complete the round-trip.
+
+```json
+{
+  "ui": {
+    "labelSuffix": ":",
+    "tree": {"branch": "├─", "last": "└─"},
+    "decoration": {"kind": "box", "box": {
+      "active": {"strength": 2, "dash": 0, "rounded": false},
+      "inactive": {"strength": 1, "dash": 1, "rounded": false},
+      "titleAlignment": "center", "titlePadding": 1
+    }}
+  },
+  "colors": {
+    "title": {"fg": "#ffff00", "attr": ["bold"]},
+    "list.current": {"fg": "#ffffff", "bg": "#0000b2", "attr": ["bold"], "mix": "merge"}
+  }
+}
+```
+
+Colors use `none`, `transparent`, or `#rrggbb` (8-bit terminal precision); attributes are `bold`, `underline`,
+`reverse`, and `blink`; mix modes are `default`, `merge`, `mix`, `replace`, and `ignore`. Missing fields default from
+`UiStyle`/`ColorStyle`; supplied color roles overlay the default roles. `frozen` `ColorRoles` tables are converted to
+owned data for serialization, while loaded styles use the runtime `ColorRoleMap` behind `ColorStyle`; JSON is never
+deserialized directly into non-owning frozen types. See \ref adr_style_serialization and the API headers
+`style_data.hh`, `style_sheet.hh`, and `style_json.hh`.
+
 ## Input, events, and actions
 
 The terminal decodes keys and mouse input into typed events. The focused window routes input to the focused widget.
