@@ -655,6 +655,10 @@ struct Table: Widget {
   }
 
   protected:
+  /// Move the current row, scroll it into view, and emit a `SelectEvent`
+  ///
+  /// @param[in]  index  The new visible row
+  /// @param[in]  event  The input event that caused the move
   void moveCurrent(Index index, const Event &event) {
     if (index < 0 or index >= count_ or index == current_) {
       return;

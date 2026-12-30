@@ -143,8 +143,10 @@ struct TreeTable: Table<Index> {
 
   /// Read the hierarchy source again after its data or topology changed
   ///
-  /// The current node is preserved when it is still visible.
+  /// The current node is preserved when it is still visible. Node ids must stay stable for collapsed branches whose
+  /// state is to survive a refresh; collapsed ids that no longer exist or no longer have children are pruned.
   void refresh() {
+    pruneCollapsed();
     rebuild(currentNode(), static_cast<Index>(-1));
   }
 
@@ -165,7 +167,7 @@ struct TreeTable: Table<Index> {
     return validNode(node) and not source_.children(node).empty();
   }
 
-  /// Whether a node is expanded; leaves and valid unselected branches are expanded
+  /// Whether a node is expanded; leaves and uncollapsed branches are expanded
   [[nodiscard]] auto expanded(Index node) const -> bool {
     return validNode(node) and (not hasChildren(node) or not collapsed_.contains(node));
   }
@@ -204,7 +206,7 @@ struct TreeTable: Table<Index> {
     }
     const auto preferred{currentNode()};
     collapsed_.insert(node);
-    rebuild(preferred, node);
+    rebuild(preferred, preferred >= 0? node: static_cast<Index>(-1));
     return true;
   }
 
@@ -215,7 +217,7 @@ struct TreeTable: Table<Index> {
     }
     const auto preferred{currentNode()};
     collapsed_.erase(node);
-    rebuild(preferred, node);
+    rebuild(preferred, preferred >= 0? node: static_cast<Index>(-1));
     return true;
   }
 
@@ -295,7 +297,9 @@ struct TreeTable: Table<Index> {
       const auto rowIndex{this->itemAt(mouse.position())};
       if (rowIndex >= 0 and static_cast<std::size_t>(rowIndex) < visible_.size()) {
         const auto &entry{visible_[static_cast<std::size_t>(rowIndex)]};
-        if (entry.hasChildren) {
+        const auto rawRow{source_.row(entry.node)};
+        const auto hasOutline{rawRow.empty() or not rawRow[0].isBool()};
+        if (entry.hasChildren and hasOutline) {
           const auto localX{mouse.position().x() - this->bounds().x1()};
           const auto widths{this->columnWidths()};
           const auto firstWidth{widths.empty()? Dim{0}: widths.front()};
@@ -435,11 +439,12 @@ struct TreeTable: Table<Index> {
   }
 
   void rebuild(Index preferredNode, Index fallbackNode) {
+    const auto previousCurrent{Table<Index>::current()};
+    const auto hadRows{Table<Index>::size() > 0};
     auto preferred{preferredNode};
     if (preferred < 0) {
-      const auto current{Table<Index>::current()};
-      if (current >= 0 and static_cast<std::size_t>(current) < visible_.size()) {
-        preferred = visible_[static_cast<std::size_t>(current)].node;
+      if (previousCurrent >= 0 and static_cast<std::size_t>(previousCurrent) < visible_.size()) {
+        preferred = visible_[static_cast<std::size_t>(previousCurrent)].node;
       }
     }
     auto next{buildVisible()};
@@ -449,13 +454,23 @@ struct TreeTable: Table<Index> {
       [this](Index index) -> TableRow {return decoratedRow(index);}
     });
     auto target{visibleIndex(preferred)};
-    if (target < 0 and fallbackNode >= 0) {
+    if (target < 0 and previousCurrent >= 0 and fallbackNode >= 0) {
       target = visibleIndex(fallbackNode);
     }
     if (target >= 0) {
       Table<Index>::select(target);
-    } else if (visible_.empty()) {
+    } else if (visible_.empty() or (hadRows and previousCurrent < 0)) {
       Table<Index>::select(static_cast<Index>(-1));
+    }
+  }
+
+  void pruneCollapsed() {
+    for (auto position{collapsed_.begin()}; position != collapsed_.end();) {
+      if (not validNode(*position) or not hasChildren(*position)) {
+        position = collapsed_.erase(position);
+      } else {
+        ++position;
+      }
     }
   }
 

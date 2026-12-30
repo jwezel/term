@@ -7,6 +7,7 @@
 #include <concepts>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -55,6 +56,9 @@ auto vectorRoots(const std::vector<TreeTableNode<Index>> &nodes) -> std::vector<
     if (not referenced[static_cast<std::size_t>(index)]) {
       roots.push_back(index);
     }
+  }
+  if (not nodes.empty() and roots.empty()) {
+    throw std::logic_error("Tree source contains a cycle");
   }
   return roots;
 }

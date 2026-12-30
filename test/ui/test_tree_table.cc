@@ -18,6 +18,7 @@
 
 #include <cstdio>
 #include <doctest/doctest.h>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -107,6 +108,10 @@ TEST_CASE("Tree table") {
     auto owned{jwezel::ui::TreeTableSource<i2>::owned(nodes)};
     CHECK_EQ(owned.size(), i2{6});
     CHECK(owned.roots() == (std::vector<i2>{0, 4}));
+
+    auto rvalue{jwezel::ui::TreeTableSource<i2>{treeNodes()}};
+    CHECK_EQ(rvalue.size(), i2{6});
+    CHECK(rvalue.roots() == (std::vector<i2>{0, 4}));
 
     struct DuckSource {
       [[nodiscard]] auto size() const -> i2 {return 2;}
@@ -220,6 +225,36 @@ TEST_CASE("Tree table") {
     nodes[3].cells[0] = Text{"Report.md"};
     table.refresh();
     CHECK_EQ(jwezel::ui::tableCell(table.row(2), 0), Text{"│ │ └─  Report.md"});
+
+    CHECK_FALSE(table.toggle(3));
+    CHECK(table.toggle(1));
+    CHECK_FALSE(table.expanded(1));
+    CHECK_EQ(table.size(), i2{5});
+    CHECK(table.toggle(1));
+    CHECK(table.expanded(1));
+    CHECK_EQ(table.size(), i2{6});
+
+    CHECK(table.collapse(1));
+    CHECK_FALSE(table.expanded(1));
+    nodes[1].children.clear();
+    table.refresh();
+    CHECK(table.expanded(1));
+    CHECK_EQ(table.size(), i2{6});
+
+    CHECK(table.collapse(0));
+    table.source(jwezel::ui::TreeTableSource<i2>{treeNodes()});
+    CHECK_EQ(table.size(), i2{6});
+    CHECK(table.expanded(0));
+    CHECK(table.expanded(1));
+    CHECK_EQ(table.visibleIndex(3), i2{2});
+
+    table.select(static_cast<i2>(-1));
+    CHECK_EQ(table.current(), i2{-1});
+    CHECK(table.collapse(0));
+    CHECK_EQ(table.current(), i2{-1});
+    CHECK_EQ(table.currentNode(), i2{-1});
+    CHECK(table.expand(0));
+    CHECK_EQ(table.current(), i2{-1});
   }
 
   SUBCASE("Tree table keyboard toggles and emits typed events") {
@@ -235,6 +270,7 @@ TEST_CASE("Tree table") {
     };
     std::vector<i2> selectedNodes;
     std::vector<std::pair<i2, bool>> treeEvents;
+    std::vector<Text> treeItems;
     std::vector<Text> selectedItems;
     std::vector<Text> activatedItems;
     table.onSelect(
@@ -254,6 +290,7 @@ TEST_CASE("Tree table") {
       [&](const jwezel::ui::Element &, const jwezel::Event &event) {
         const auto &treeEvent{event.as<jwezel::ui::TreeTableEvent>()};
         treeEvents.emplace_back(static_cast<i2>(treeEvent.node()), treeEvent.expanded());
+        treeItems.push_back(treeEvent.item());
         return true;
       }
     );
@@ -276,6 +313,7 @@ TEST_CASE("Tree table") {
     REQUIRE_EQ(treeEvents.size(), 1u);
     CHECK_EQ(treeEvents.front().first, i2{1});
     CHECK_FALSE(treeEvents.front().second);
+    CHECK_EQ(treeItems.front(), Text{"Work"});
 
     send(inputWrite, " ");
     term.runEvent();
@@ -283,6 +321,7 @@ TEST_CASE("Tree table") {
     CHECK_EQ(table.size(), i2{6});
     REQUIRE_EQ(treeEvents.size(), 2u);
     CHECK(treeEvents.back().second);
+    CHECK_EQ(treeItems.back(), Text{"Work"});
 
     send(inputWrite, "\x1b[D");
     term.runEvent();
@@ -343,6 +382,15 @@ TEST_CASE("Tree table") {
     CHECK_EQ(table.current(), i2{2});
     CHECK_EQ(table.currentNode(), i2{3});
     CHECK(table.expanded(0));
+
+    // Clicking the row body selects without toggling the branch.
+    send(inputWrite, "\x1b[<0;10;2M");
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;10;2m");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{0});
+    CHECK_EQ(table.currentNode(), i2{0});
+    CHECK(table.expanded(0));
   }
 
   SUBCASE("Tree table supports row format widgets and explicit widths") {
@@ -366,5 +414,168 @@ TEST_CASE("Tree table") {
     CHECK_EQ(label.content(), Text{"  └─  Team"});
     const auto screen{std::string{term.display().text()[Rectangle{0, 0, 40, 10}]}};
     CHECK_NE(screen.find("├─▾ Documents"), std::string::npos);
+  }
+
+  SUBCASE("Tree table keeps checkbox behavior in a boolean first column") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const std::vector<jwezel::ui::TreeTableNode<i2>> nodes{
+      {jwezel::ui::TableRow{true, Text{"Parent"}}, {1}},
+      {jwezel::ui::TableRow{false, Text{"Child"}}, {}}
+    };
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 30, 8},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      jwezel::ui::TableRow{Text{"On"}, Text{"Name"}}
+    };
+    CHECK(table.row(0)[0].isBool());
+    CHECK_EQ(jwezel::ui::tableCell(table.row(0), 1), Text{"Parent"});
+    CHECK_EQ(table.size(), i2{2});
+    CHECK(table.expanded(0));
+    const auto screen{std::string{term.display().text()[Rectangle{0, 0, 30, 8}]}};
+    CHECK_EQ(screen.find("├"), std::string::npos);
+    CHECK_EQ(screen.find("└"), std::string::npos);
+    CHECK(screen.find("[✓]") != std::string::npos);
+
+    send(inputWrite, "\x1b[<0;1;2M");
+    term.runEvent();
+    send(inputWrite, "\x1b[<0;1;2m");
+    term.runEvent();
+    CHECK(table.expanded(0));
+    CHECK_EQ(table.size(), i2{2});
+    CHECK_EQ(table.current(), i2{0});
+    CHECK_EQ(table.currentNode(), i2{0});
+  }
+
+  SUBCASE("Tree table restyles hierarchy glyphs and resizes columns") {
+    auto compactStyle{noFrameStyle};
+    compactStyle.tree = jwezel::ui::TreeGlyphs{"+", "+", "|", " ", ">", "v", " "};
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &compactStyle)
+    };
+    const auto nodes{treeNodes()};
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 40, 10},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      jwezel::ui::TableRow{Text{"Name"}, Text{"Kind"}}
+    };
+    CHECK_EQ(jwezel::ui::tableCell(table.row(0), 0), Text{"+>Documents"});
+    CHECK_EQ(jwezel::ui::tableCell(table.row(1), 0), Text{"|+>Work"});
+    CHECK_EQ(jwezel::ui::tableCell(table.row(2), 0), Text{"||+ Report.txt"});
+    CHECK_EQ(jwezel::ui::tableCell(table.row(5), 0), Text{" + Team"});
+    CHECK_EQ(table.columnWidths().front(), jwezel::Dim{14});
+
+    w1.style(&noFrameStyle);
+    table.restyle();
+    CHECK_EQ(jwezel::ui::tableCell(table.row(0), 0), Text{"├─▾ Documents"});
+    CHECK_EQ(jwezel::ui::tableCell(table.row(2), 0), Text{"│ │ └─  Report.txt"});
+    CHECK_EQ(table.columnWidths().front(), jwezel::Dim{18});
+  }
+
+  SUBCASE("Tree table keeps visible-row navigation and leaf keys") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    const auto nodes{treeNodes()};
+    jwezel::ui::TreeTable table{
+      w1,
+      Rectangle{0, 0, 40, 4},
+      jwezel::ui::TreeTableSource<i2>{nodes},
+      jwezel::ui::TableRow{Text{"Name"}, Text{"Kind"}}
+    };
+    CHECK(table.hasScrollBar());
+    CHECK(table.collapse(1));
+    CHECK_EQ(table.size(), i2{5});
+
+    send(inputWrite, "\x1b[F");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{4});
+    CHECK_EQ(table.currentNode(), i2{5});
+    send(inputWrite, "\x1b[H");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{0});
+    CHECK_EQ(table.currentNode(), i2{0});
+    send(inputWrite, "\x1b[6~");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{3});
+    CHECK_EQ(table.currentNode(), i2{4});
+    send(inputWrite, "\x1b[5~");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{0});
+    send(inputWrite, "\x1b[B");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{1});
+
+    send(inputWrite, "\x1b[C");
+    term.runEvent();
+    CHECK(table.expanded(1));
+    CHECK_EQ(table.current(), i2{1});
+    send(inputWrite, "\x1b[C");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{2});
+    CHECK_EQ(table.currentNode(), i2{3});
+    send(inputWrite, "\x1b[C");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{2});
+    CHECK_EQ(table.currentNode(), i2{3});
+    send(inputWrite, "\x1b[D");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{1});
+    CHECK_EQ(table.currentNode(), i2{1});
+    send(inputWrite, "\x1b[A");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{0});
+    send(inputWrite, "\x1b[B");
+    term.runEvent();
+    CHECK_EQ(table.current(), i2{1});
+  }
+
+  SUBCASE("Tree table rejects malformed hierarchy sources") {
+    auto w1{
+      jwezel::ui::Window(ui_, ' '_C, Rectangle{0, 0, 45, 12}, Text{}, &noFrame, &plainColors, &noFrameStyle)
+    };
+    auto makeTree = [&w1](jwezel::ui::TreeTableSource<i2> source) {
+      jwezel::ui::TreeTable table{
+        w1,
+        Rectangle{0, 0, 30, 8},
+        std::move(source),
+        jwezel::ui::TableRow{Text{"Name"}}
+      };
+    };
+    auto cyclic{jwezel::ui::TreeTableSource<i2>{
+      []() -> i2 {return 2;},
+      [](i2) -> jwezel::ui::TableRow {return jwezel::ui::TableRow{Text{"N"}};},
+      []() -> std::vector<i2> {return {0};},
+      [](i2 index) -> std::vector<i2> {
+        return index == 0? std::vector<i2>{1}: std::vector<i2>{0};
+      }
+    }};
+    CHECK_THROWS_AS(makeTree(cyclic), std::logic_error);
+    auto repeated{jwezel::ui::TreeTableSource<i2>{
+      []() -> i2 {return 2;},
+      [](i2) -> jwezel::ui::TableRow {return jwezel::ui::TableRow{Text{"N"}};},
+      []() -> std::vector<i2> {return {0};},
+      [](i2 index) -> std::vector<i2> {
+        return index == 0? std::vector<i2>{1, 1}: std::vector<i2>{};
+      }
+    }};
+    CHECK_THROWS_AS(makeTree(repeated), std::logic_error);
+    auto outOfRange{jwezel::ui::TreeTableSource<i2>{
+      []() -> i2 {return 2;},
+      [](i2) -> jwezel::ui::TableRow {return jwezel::ui::TableRow{Text{"N"}};},
+      []() -> std::vector<i2> {return {0};},
+      [](i2) -> std::vector<i2> {return {2};}
+    }};
+    CHECK_THROWS_AS(makeTree(outOfRange), std::out_of_range);
+    const std::vector<jwezel::ui::TreeTableNode<i2>> cyclicNodes{
+      {jwezel::ui::TableRow{Text{"A"}}, {1}},
+      {jwezel::ui::TableRow{Text{"B"}}, {0}}
+    };
+    jwezel::ui::TreeTableSource<i2> cyclicVector{cyclicNodes};
+    CHECK_THROWS_AS((void)cyclicVector.roots(), std::logic_error);
+    CHECK_THROWS_AS(makeTree(cyclicVector), std::logic_error);
   }
 }
